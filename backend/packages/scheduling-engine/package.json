@@ -1,0 +1,14 @@
+{
+  "name": "@datastraw/scheduling-engine",
+  "version": "1.0.0",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@datastraw/contracts": "*"
+  }
+}

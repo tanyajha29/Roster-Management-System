@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+
+# Build & cache outputs
+dist/
+build/
+.next/
+out/
+coverage/
+.cache/
+*.tsbuildinfo
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Temporary uploads & logs
+tmp/
+uploads/
+*.log
+
+# Platform / OS metadata
+.vercel/
+.DS_Store
+Thumbs.db

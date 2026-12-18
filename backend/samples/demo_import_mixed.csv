@@ -1,0 +1,5 @@
+employeeCode,name,email,podCode,region,startDate,endDate,skills,maxAssignmentsPerDay,status
+EMP-201,Ananya Verma,ananya.verma@datastraw.local,POD-ALPHA,IN-BLR,2026-01-01,,chat|email,2,active
+EMP-201,Ananya Verma Duplicate,ananya.dup@datastraw.local,POD-ALPHA,IN-BLR,2026-01-01,,chat,2,active
+EMP-202,Invalid Email Row,not-an-email,POD-UNKNOWN,IN-BLR,2026-13-45,,chat,2,active
+EMP-001,Existing Code Conflict,emp001@datastraw.local,POD-ALPHA,IN-BLR,2026-01-01,,chat,2,active

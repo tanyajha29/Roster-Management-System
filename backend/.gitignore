@@ -1,0 +1,11 @@
+node_modules/
+.cache/
+dist/
+build/
+coverage/
+.env
+.env.local
+uploads/
+tmp/
+*.log
+.DS_Store
