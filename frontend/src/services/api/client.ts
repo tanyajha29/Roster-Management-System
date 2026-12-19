@@ -3,11 +3,25 @@ import type { ApiErrorDetail, ApiSuccessResponse } from './types'
 const TOKEN_KEY = 'datastraw-auth-token'
 
 export function getApiBaseUrl(): string {
-  const configured =
-    process.env.NEXT_PUBLIC_API_BASE_URL ||
-    process.env.VITE_API_BASE_URL ||
-    'http://localhost:4000/api/v1'
-  return configured.replace(/\/+$/, '')
+  const configured = process.env.NEXT_PUBLIC_API_BASE_URL?.trim()
+  if (!configured) {
+    throw new Error(
+      'Missing NEXT_PUBLIC_API_BASE_URL environment variable. Configure it to your backend API base URL (e.g. https://roster-management-system.ethiodeploy.app/api/v1).',
+    )
+  }
+  const normalized = configured.replace(/\/+$/, '')
+  return normalized.endsWith('/api/v1') ? normalized : `${normalized}/api/v1`
+}
+
+function buildEndpointUrl(path: string): string {
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`
+  const cleanPath =
+    normalizedPath === '/api/v1'
+      ? ''
+      : normalizedPath.startsWith('/api/v1/')
+        ? normalizedPath.slice('/api/v1'.length)
+        : normalizedPath
+  return `${getApiBaseUrl()}${cleanPath}`
 }
 
 export function getStoredToken(): string | null {
@@ -82,7 +96,7 @@ export async function apiRequest<T, M = { pagination?: { page: number; limit: nu
   } = {},
 ): Promise<ApiSuccessResponse<T, M>> {
   const method = options.method ?? 'GET'
-  const url = `${getApiBaseUrl()}${path.startsWith('/') ? path : `/${path}`}`
+  const url = buildEndpointUrl(path)
   const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData
 
   const execute = async (): Promise<ApiSuccessResponse<T, M>> => {
@@ -165,7 +179,7 @@ export async function apiRequest<T, M = { pagination?: { page: number; limit: nu
 }
 
 export async function apiDownloadBlob(path: string, fallbackFilename: string): Promise<void> {
-  const url = `${getApiBaseUrl()}${path.startsWith('/') ? path : `/${path}`}`
+  const url = buildEndpointUrl(path)
   const token = getStoredToken()
   const headers: Record<string, string> = {}
   if (token) headers['Authorization'] = `Bearer ${token}`
