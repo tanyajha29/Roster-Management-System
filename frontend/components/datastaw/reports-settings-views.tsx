@@ -122,7 +122,7 @@ export function ReportsView({
           )}
         </section>
 
-        <section className="panel">
+        <section className="panel workload-panel">
           <div className="panel-head">
             <div>
               <h2>Workload distribution</h2>
@@ -143,19 +143,31 @@ export function ReportsView({
               <span>Low load</span>
             </div>
           </div>
-          <div style={{ maxHeight: 160, overflow: 'auto', borderTop: '1px solid var(--line)', paddingTop: 8 }}>
-            {summary?.employeeWorkload?.slice(0, 12).map((w) => (
-              <div className="history-row" key={w.employeeId}>
-                <span>
-                  <b>{w.name}</b>
-                  <small>{w.employeeCode}</small>
-                </span>
-                <time>
-                  {w.workDays}W · {w.offDays}O · {w.leaveDays}L
-                </time>
+          <div className="workload-list">
+            {summary?.employeeWorkload?.length ? (
+              summary.employeeWorkload.map((w) => (
+                <div className="history-row" key={w.employeeId}>
+                  <span>
+                    <b>{w.name}</b>
+                    <small>{w.employeeCode}</small>
+                  </span>
+                  <time>
+                    {w.workDays}W · {w.offDays}O · {w.leaveDays}L
+                  </time>
+                </div>
+              ))
+            ) : (
+              <div className="empty-detail" style={{ minHeight: 160 }}>
+                <span>No active employee workload records for {summary?.month || month}.</span>
               </div>
-            ))}
+            )}
           </div>
+          {summary?.employeeWorkload?.length ? (
+            <div className="workload-foot">
+              <span>Showing {summary.employeeWorkload.length} active employee(s)</span>
+              <span>Work · Off · Leave</span>
+            </div>
+          ) : null}
         </section>
 
         <section className="panel">

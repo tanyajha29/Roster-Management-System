@@ -60,22 +60,17 @@ DataStraw uses a deterministic TypeScript scheduling engine to:
 
 The following screenshots demonstrate the major workflows and capabilities of DataStraw.
 
-Screenshots are maintained in the `docs/screenshots/` directory.
+Screenshots are maintained in the `docs/` directory.
 
 ### Application Screenshots
 
-| # | Module | Screenshot | Description |
-|---|---|---|---|
-| 1 | Dashboard | ![Dashboard](docs/screenshots/dashboard.png) | Workforce overview, roster statistics, and operational coverage. |
-| 2 | Workforce Management | ![Workforce](docs/screenshots/workforce.png) | Employee directory, pod management, and workforce details. |
-| 3 | Brand and Process Management | ![Brands](docs/screenshots/brands.png) | Brand configuration, process mappings, and staffing requirements. |
-| 4 | Roster Calendar | ![Roster](docs/screenshots/roster-calendar.png) | Monthly employee schedules, assignments, and weekly offs. |
-| 5 | Conflict Centre | ![Conflicts](docs/screenshots/conflict-centre.png) | Coverage shortages, scheduling conflicts, and suggested corrective actions. |
-| 6 | Bulk Import | ![Import](docs/screenshots/bulk-import.png) | Multi-file CSV/XLSX and ZIP-based workspace imports. |
-| 7 | Reports | ![Reports](docs/screenshots/reports.png) | Workforce distribution, roster summaries, and coverage reporting. |
-| 8 | Roster Management | ![Roster Lifecycle](docs/screenshots/roster-lifecycle.png) | Draft, validation, publication, and roster version management. |
+| Dashboard | Roster Calendar |
+|---|---|
+| ![Dashboard](docs/dashboard.png) | ![Roster Calendar](docs/roster.png) |
 
-> Replace the example image paths with your actual screenshot filenames. Remove any rows for screens that are not implemented.
+| Bulk Import | Conflict Centre |
+|---|---|
+| ![Bulk Import](docs/import.png) | ![Conflict Centre](docs/conflict.png) |
 
 ### Demo Video
 

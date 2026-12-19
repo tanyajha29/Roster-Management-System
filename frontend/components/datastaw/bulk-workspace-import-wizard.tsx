@@ -14,7 +14,6 @@ import {
   GitBranch,
   Layers,
   Loader2,
-  RefreshCw,
   Trash2,
   X,
 } from 'lucide-react'
@@ -994,18 +993,58 @@ export function BulkWorkspaceImportWizard({
       )}
 
       {/* STAGE 6: IMPORT PROGRESS */}
-      {stage === 6 && batch && (
-        <div className="import-stage" style={{ textAlign: 'center', padding: '28px 16px' }}>
-          <RefreshCw size={28} className="spin" style={{ margin: '0 auto 12px', color: 'var(--primary)' }} />
-          <h3 style={{ fontSize: 16 }}>Executing Staged Workspace Import</h3>
-          <p className="muted-cell" style={{ fontSize: 13, marginTop: 4 }}>
-            {batch.progress?.message || 'Resolving pods, employees, pod leads, brands, processes, and assignments atomically...'}
-          </p>
-          <div className="muted-cell" style={{ fontSize: 12, marginTop: 10 }}>
-            Batch ID: <code>{batch.batchId}</code>
+      {stage === 6 && batch && (() => {
+        const totalRecs = batch.progress?.totalRecords || batch.totals?.validRows || 0
+        const processedRecs = batch.progress?.processedRecords ?? 0
+        const totalSteps = batch.progress?.totalSteps || 0
+        const stepIdx = batch.progress?.currentStepIndex ?? 0
+        const rawPct =
+          totalRecs > 0 && processedRecs > 0
+            ? Math.round((processedRecs / totalRecs) * 100)
+            : totalSteps > 0 && stepIdx > 0
+              ? Math.round((stepIdx / totalSteps) * 100)
+              : 10
+        const pct = Math.max(5, Math.min(100, rawPct))
+        const radius = 37
+        const circumference = 2 * Math.PI * radius
+        const dashOffset = circumference * (1 - pct / 100)
+
+        return (
+          <div className="import-stage" style={{ textAlign: 'center', padding: '26px 16px' }}>
+            <div className="circular-progress-wrap" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+              <svg className="circular-progress-svg" viewBox="0 0 88 88">
+                <circle className="circular-progress-track" cx="44" cy="44" r={radius} />
+                <circle
+                  className="circular-progress-arc"
+                  cx="44"
+                  cy="44"
+                  r={radius}
+                  strokeDasharray={circumference}
+                  strokeDashoffset={dashOffset}
+                />
+              </svg>
+              <div className="circular-progress-label">
+                <strong>{pct}%</strong>
+                <small>{totalSteps > 0 ? `Step ${Math.min(stepIdx + 1, totalSteps)}/${totalSteps}` : 'Importing'}</small>
+              </div>
+            </div>
+            <h3 style={{ fontSize: 15, margin: 0 }}>Executing Staged Workspace Import</h3>
+            <p className="muted-cell" style={{ fontSize: 11, marginTop: 6 }}>
+              {batch.progress?.message || 'Resolving pods, employees, pod leads, brands, processes, and assignments atomically...'}
+            </p>
+            <div className="progress-meta-pills">
+              {totalRecs > 0 && (
+                <span className="progress-meta-pill">
+                  Records: {processedRecs} / {totalRecs}
+                </span>
+              )}
+              <span className="progress-meta-pill">
+                Batch ID: <code>{batch.batchId}</code>
+              </span>
+            </div>
           </div>
-        </div>
-      )}
+        )
+      })()}
 
       {/* STAGE 7: COMPLETION */}
       {stage === 7 && batch && (
