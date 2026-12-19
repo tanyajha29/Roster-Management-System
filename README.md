@@ -1,368 +1,979 @@
-# DataStraw – Smart Roster Management System
+# DataStraw — Smart Roster Management System
 
-A full-stack, constraint-aware workforce scheduling, coverage validation, conflict detection, and monthly roster management platform built with Next.js, TypeScript, Express, MongoDB Atlas, Mongoose, Zod, and a pure deterministic scheduling engine.
+> A constraint-aware workforce scheduling platform for managing monthly rosters, operational coverage, employee availability, and scheduling conflicts across multiple brands, processes, and pods.
 
----
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](https://www.typescriptlang.org/)
+[![Next.js](https://img.shields.io/badge/Next.js-16-black)](https://nextjs.org/)
+[![Node.js](https://img.shields.io/badge/Node.js-20%2B-green)](https://nodejs.org/)
+[![MongoDB](https://img.shields.io/badge/Database-MongoDB%20Atlas-brightgreen)](https://www.mongodb.com/atlas)
+[![Tests](https://img.shields.io/badge/Tests-34%20reported%20passing-success)](#testing)
 
-## Overview
-
-Operations teams managing dedicated single-brand accounts alongside shared cross-brand desks need schedules that enforce operating calendars, approved leaves, weekly-off quotas, shift windows, and minimum staffing without manual spreadsheet errors.
-
-**DataStraw** replaces manual roster spreadsheets with an end-to-end scheduling workflow tailored for Operations Managers, Admins/Owners, Pod Leads, and Employees:
-
-- Models multi-brand, multi-process operations where ~80% of brands rely on dedicated single employees while multi-employee processes share backups and cross-brand floaters.
-- Generates deterministic monthly company-wide drafts, exposes Weekly/Monthly/Yearly views, classifies coverage shortfalls into actionable root causes, validates manual overrides in real time across every brand an employee serves, and protects published rosters from accidental mutation.
-- Supports multi-tenant organization onboarding, role-based access control, and one-click bulk CSV/XLSX/ZIP workspace setup.
-
----
-
-## Key Features
-
-### Workforce Management
-- Employee directory with pagination, search, pod/status filters, effective employment dates (`startDate`–`endDate`), skills, `maxAssignmentsPerDay`, and soft deactivation.
-- Pod management with active pod membership validation and automatic enforcement that pod leads are active members of the pod they lead.
-
-### Brand and Process Management
-- Independent CRUD and deactivation for `Brands`, `Processes`, and unique `BrandProcess` operational mappings (`defaultMinStaff`, `priority`).
-- Brand coverage and associated process inspection across the monthly calendar.
-
-### Assignment Management
-- Effective-dated `Assignment` links connecting employees to `BrandProcess` units with `primary` or `backup` roles, priority ranking, `exclusive` single-brand-per-day flags, and optional `shiftStart`/`shiftEnd` (`HH:mm`).
-- Overlap prevention for duplicate active employee + brand-process date ranges and impact analysis on mutation.
-
-### Working Rules and Availability
-- Three-tier whole-rule precedence (`brand_process` → `brand` → `company`) with effective-date fallback and priority tie-breaking (`ALL_365`, `HOLIDAY_OFF`, `SUNDAY_HOLIDAY_OFF`, operating weekdays, weekday staffing, date exceptions).
-- Employee `Availability` (`fixedWeeklyOffs`, `preferredWeeklyOffs`, `unavailableDates`, approval workflow), `Leaves` (`planned`, `sick`, `casual`, `comp_off`, `other` where only `approved` leaves hard-block), and company/brand/region `Holidays`.
-
-### Monthly Roster Generation
-- Company-wide deterministic roster generation (`generateRoster`) with `replaceDraft` semantics and atomic per-month version allocation.
-- Configurable weekly-off quotas (`floor(offsPerWeek * daysInMonthClippedWeek / 7)`), `weekStartsOn`, `quotaCountsHoliday`, `maxConsecutiveWorkDays`, MRV + forward-checking bounded search, soft-off recall repair, and `truncated` diagnostics if search node budget is exhausted.
-
-### Coverage Validation
-- Independent validator (`validateRoster`) recomputing eligibility, calendar demand openness, minimum staffing, duplicate allocations, shift/overnight timeline overlaps (`Asia/Kolkata`), exclusivity, daily caps, fixed weekly offs, and weekly-off quotas.
-- Tracks four distinct coverage metrics per `(date, brandProcessId)`: `assignedPool`, `eligiblePool`, `assignableCapacity` (joint date-wide allocation), and `actualCoverage`.
-- Gates publishing on `status === 'validated'`, zero open blocking conflicts, matching `inputHash` and `contentHash`, non-stale `masterDataRevision`, and current revision.
-
-### Conflict Detection
-- Deduplicated conflict center grouped by deterministic fingerprints, emitting one canonical conflict per uncovered `(date, brandProcessId)` with 4-tier root-cause classification (`insufficient_eligible`, `schedule_caused_gap`, `temporary_unavailability`, `allocation_conflict`).
-- Attached structured suggestions separated into roster-level (`RECALL_FROM_OFF`, `ASSIGN_BACKUP`) and master-data actions (`ADD_ASSIGNMENT`, `CANCEL_OR_SHIFT_LEAVE`, `REDUCE_MIN_STAFF`, `CLOSE_DAY`) with dry-run impact preview before application.
-
-### Manual Editing and Revalidation
-- Draft/Validated cell & batch editing with optimistic concurrency (`expectedRevision` / HTTP `409 REVISION_MISMATCH`), dry-run cross-brand impact preview (`dryRun=true`), transactional persistence, automatic entry locking (`locked: true`), and published-roster immutability (requiring cloning to a new draft).
-
-### Bulk Data Import
-- **Single-dataset CSV/XLSX import** (`importJobs`) and **One-Click Multi-file / ZIP Workspace Setup** (`importBatches`) across all 10 datasets (`pods`, `employees`, `brands`, `processes`, `brand_processes`, `assignments`, `working_rules`, `availability`, `leaves`, `holidays`).
-- Magic-byte file validation, ZIP traversal/encryption/bomb protection, automatic header detection & alias mapping (`joinDate` → `startDate` with dual-column ambiguity detection), circular Pod ↔ Pod Lead reference resolution, cross-file natural-key checks, `create_only` vs `upsert_by_natural_key`, idempotency protection, atomic transaction rollback, individual & all-in-one ZIP template downloads (`/api/v1/imports/templates/bundle`), and formula-escaped CSV error reports.
-
-### Roster Views and Reporting
-- Five specialized backend views (`company`, `pod`, `brand`, `process`, `employee`) plus coverage breakdown, version history/diff, Weekly / Monthly / Yearly UI calendar view switching, KPI dashboard, workload/coverage/audit reports, and append-only audit logs.
-
-### Authentication and Access Control
-- Open self-registration (`company_owner` auto-creating an organization, or `employee` via single-use expiration-checked invitation codes), JWT authentication with server-side logout invalidation (`tokenVersion`), `bcryptjs` password hashing, rate-limited `/auth` endpoints, strict `organizationId` tenant isolation, and RBAC (`owner`, `admin`, `manager`, `pod_lead`, `employee`, `individual`).
+**Assessment:** DataStraw Tech Internship — Smart Roster Management System  
+**Project status:** [Update: In Development / Deployed / Submitted]  
+**Repository:** [Add GitHub repository URL]  
+**Live application:** [Add deployed application URL]  
+**Demo video:** [Add 3–5 minute walkthrough URL]  
+**Author:** [Your full name]  
+**LinkedIn:** [Add LinkedIn profile URL]
 
 ---
 
-## Technology Stack
+## Table of contents
 
-- **Frontend**: Next.js 16.4.6 (App Router), React 19, TypeScript 5.7, Tailwind CSS 4, `@base-ui/react`, `lucide-react`, `recharts`, `zod`, `react-hook-form`.
-- **Backend**: Node.js 20+ (npm workspaces monorepo), Express 4, TypeScript 5.7, Zod, JWT (`jsonwebtoken`), `bcryptjs`, Helmet, CORS, `express-rate-limit`, Pino structured logging.
-- **Scheduling Engine**: Standalone pure TypeScript package (`@datastraw/scheduling-engine`) with shared schemas/DTOs (`@datastraw/contracts`).
-- **Database**: MongoDB Atlas with Mongoose 8.8.4 (multi-document ACID transactions via replica set).
-- **Bulk Import Processing**: `multer`, `csv-parse`, `csv-stringify`, `exceljs`, `jszip`.
-- **Testing**: Vitest 2.1, Supertest, `mongodb-memory-server` (WiredTiger single-node replica set).
+- [1. Overview](#1-overview)
+- [2. The problem](#2-the-problem)
+- [3. Solution](#3-solution)
+- [4. Key features](#4-key-features)
+- [5. Scheduling engine](#5-scheduling-engine)
+- [6. Architecture](#6-architecture)
+- [7. Data model](#7-data-model)
+- [8. Roster lifecycle](#8-roster-lifecycle)
+- [9. Conflict detection](#9-conflict-detection)
+- [10. Technology stack](#10-technology-stack)
+- [11. Project structure](#11-project-structure)
+- [12. Installation and local setup](#12-installation-and-local-setup)
+- [13. Environment variables](#13-environment-variables)
+- [14. Testing](#14-testing)
+- [15. Deployment](#15-deployment)
+- [16. Assessment questions and engineering decisions](#16-assessment-questions-and-engineering-decisions)
+- [17. Security and data integrity](#17-security-and-data-integrity)
+- [18. Limitations and future improvements](#18-limitations-and-future-improvements)
+- [19. Documentation](#19-documentation)
+- [20. License](#20-license)
 
 ---
 
-## System Architecture
+## 1. Overview
+
+DataStraw Smart Roster Management System is a full-stack workforce scheduling application designed for customer experience and operations teams managing multiple D2C brands.
+
+It replaces spreadsheet-driven roster planning with a centralized system that models employees, operational pods, brands, processes, assignments, working calendars, availability, and leave records.
+
+The central challenge is not displaying a calendar. It is generating a roster that satisfies client-specific operating requirements while respecting employee availability and avoiding resource conflicts.
+
+The system uses a deterministic TypeScript scheduling engine to prepare monthly rosters, allocate employees across brand-process requirements, independently validate the result, and explain unresolved coverage gaps.
+
+### What the platform supports
+
+- Centralized workforce, pod, brand, process, and assignment management.
+- Configurable operating calendars and minimum staffing requirements.
+- Employee weekly offs, availability, approved leaves, and comp-offs.
+- Company-wide monthly roster generation.
+- Cross-brand and cross-process resource allocation.
+- Independent coverage validation and conflict detection.
+- Manual roster editing with downstream impact analysis.
+- Draft, validated, published, and versioned roster workflows.
+- Role-based access control and organization-level data isolation.
+- CSV, XLSX, and ZIP-based bulk workspace imports.
+
+### Screenshots
+
+Add genuine screenshots from the running application here. Suggested screenshots:
+
+| Screen | What it should demonstrate |
+|---|---|
+| Dashboard | Workforce and roster overview |
+| Workforce | Employee and pod management |
+| Brand configuration | Brand-process assignments and operating rules |
+| Roster calendar | Monthly or weekly employee schedules |
+| Conflict centre | Coverage gaps, root causes, and suggested actions |
+| Import workflow | CSV/XLSX/ZIP workspace setup |
+
+Example Markdown image syntax:
+
+```md
+![Roster dashboard](docs/images/dashboard.png)
+```
+
+---
+
+## 2. The problem
+
+Operations teams may manage 30 or more employees distributed across brands, processes, and operational pods. Their staffing structure is not uniform:
+
+- Most brands are managed by one dedicated employee handling all assigned processes.
+- Other brands require two or three employees, sometimes split across different processes.
+- Multiple employees may share responsibility for the same process.
+- Employees may be assigned across multiple brands or processes.
+- Different brand-process combinations may operate seven days a week, close on public holidays, or have Sundays and holidays off.
+
+A roster must account for these differences alongside weekly offs, public holidays, planned leaves, comp-offs, employee availability, and minimum staffing requirements.
+
+A change to one employee's availability can affect several brands. A schedule that looks complete at the employee level can still leave a client process without coverage.
+
+**The objective is therefore to solve a constraint-aware resource allocation problem, not merely digitise a spreadsheet.**
+
+---
+
+## 3. Solution
+
+DataStraw models operational demand at the brand-process-date level and employee eligibility at the employee-date level.
+
+For each required working day, the scheduling engine determines:
+
+1. Whether the brand-process is operational.
+2. How many employees are required.
+3. Which assigned employees are eligible and available.
+4. Whether those employees can be allocated without violating other responsibilities or shift constraints.
+5. Whether the resulting roster satisfies all mandatory rules.
+
+The generated roster is independently validated. If the available workforce cannot satisfy a requirement, the system records a conflict instead of presenting an invalid schedule as successful.
+
+### Design principles
+
+- **Correctness before convenience:** coverage and hard constraints take priority over preferences.
+- **Deterministic results:** identical inputs and options produce reproducible scheduling results.
+- **Independent validation:** the generator does not certify its own output.
+- **Configuration over hardcoding:** new brands, processes, employees, and rules should be manageable through the application.
+- **Human accountability:** managers retain control over approvals, manual overrides, conflict resolution, and publication.
+- **Traceability:** roster versions, revisions, and audit events preserve operational history.
+
+---
+
+## 4. Key features
+
+### 4.1 Workforce and pod management
+
+- Employee directory with search, pagination, pod and status filters.
+- Employee identifiers, skills, employment dates, and scheduling attributes.
+- Active and inactive employee states.
+- Pod creation and management.
+- Pod lead membership validation.
+- Soft deactivation to preserve historical references.
+
+### 4.2 Brand and process management
+
+- Independent management of brands and processes.
+- Brand-process mappings through a dedicated relationship collection.
+- Process-level default staffing and priority.
+- Different operating requirements for processes within the same brand.
+
+### 4.3 Resource assignments
+
+Assignments connect an employee to a brand-process for an effective date range.
+
+An assignment can include:
+
+- Primary or backup role.
+- Allocation priority.
+- Exclusive assignment flag.
+- Optional shift start and end times.
+- Effective-from and effective-to dates.
+
+The system supports employees working across multiple brands and processes, subject to configured exclusivity, shift overlap, and daily assignment constraints.
+
+### 4.4 Working rules and availability
+
+Supported operating patterns include:
+
+- `ALL_365` — all days, including Sundays and holidays.
+- `HOLIDAY_OFF` — daily operations except public holidays.
+- `SUNDAY_HOLIDAY_OFF` — Sundays and public holidays closed.
+- `CUSTOM` — configurable operating weekdays and holiday treatment.
+
+Rules can be scoped to the company, a brand, or a brand-process. Effective dates and priority determine which applicable rule is selected.
+
+Employee scheduling data includes:
+
+- Fixed weekly offs.
+- Preferred weekly offs.
+- Approved unavailable dates.
+- Planned and approved leaves.
+- Approved comp-offs.
+- Optional maximum consecutive working days.
+
+Only approved leave and approved unavailability block scheduling. Pending requests remain visible without being treated as approved absences.
+
+### 4.5 Monthly roster generation
+
+- Company-wide monthly roster generation.
+- Deterministic scheduling.
+- Configurable weekly-off quotas.
+- Constraint-aware allocation across brands and processes.
+- Bounded search with diagnostics.
+- Soft-off recall repair when coverage requires it.
+- Independent post-generation validation.
+
+### 4.6 Coverage validation
+
+The platform tracks separate coverage values for each required brand-process-date:
+
+- `assignedPool` — employees assigned to the operational requirement.
+- `eligiblePool` — employees who pass eligibility checks.
+- `assignableCapacity` — capacity available after considering joint allocation constraints.
+- `actualCoverage` — distinct employees actually allocated.
+
+This distinction helps explain why a process is under-covered instead of reporting only a generic shortage.
+
+### 4.7 Conflict centre
+
+Conflicts are deduplicated using deterministic fingerprints and include information such as:
+
+- Date and affected brand-process.
+- Required and actual staffing.
+- Severity and blocking status.
+- Root cause.
+- Relevant employee or allocation details.
+- Suggested corrective actions.
+
+Suggested actions include backup assignment, adding an assignment, changing leave, reducing staffing requirements, or closing a day where operationally appropriate.
+
+Suggestions can be previewed before application.
+
+### 4.8 Manual editing and impact analysis
+
+Managers can edit draft or validated roster entries and preview the impact of changes.
+
+- Manual changes are locked by default.
+- Optimistic concurrency protects against stale edits.
+- Changes are revalidated across all affected brand-processes.
+- Published rosters are immutable.
+- Published schedules can be cloned into a new draft for subsequent changes.
+
+### 4.9 Bulk workspace import
+
+The import system supports CSV, XLSX, and ZIP-based multi-file workspace setup across these datasets:
+
+`pods`, `employees`, `brands`, `processes`, `brand_processes`, `assignments`, `working_rules`, `availability`, `leaves`, and `holidays`.
+
+Import capabilities include header detection, column aliases, row-level validation, natural-key checks, idempotency protection, and transaction-backed commit workflows.
+
+ZIP handling includes archive safety checks. Import error reports are designed to escape spreadsheet formula content.
+
+### 4.10 Views and reporting
+
+The system provides five roster perspectives:
+
+- Company-wide.
+- Pod-wise.
+- Brand-wise.
+- Process-wise.
+- Employee-wise.
+
+The UI also supports Weekly, Monthly, and Yearly calendar view switching, alongside coverage summaries, roster history, reports, and audit information.
+
+### 4.11 Authentication and access control
+
+The application includes:
+
+- Organization onboarding.
+- User registration and employee invitation flows.
+- JWT-based authentication.
+- Password hashing using `bcryptjs`.
+- Server-side logout invalidation through token versioning.
+- Role-based access control.
+- Organization-level tenant isolation.
+
+Roles documented by the implementation include `owner`, `admin`, `manager`, `pod_lead`, `employee`, and `individual`.
+
+---
+
+## 5. Scheduling engine
+
+The scheduling engine is implemented as a standalone, deterministic TypeScript package:
+
+`@datastraw/scheduling-engine`
+
+It receives plain input data and returns plain results. It does not depend on Express, Mongoose, database access, or framework-specific services.
+
+### 5.1 Generation pipeline
 
 ```mermaid
-flowchart LR
-  UI["Next.js Frontend<br/>(App Router + Typed API Client)"] -->|"REST /api/v1 (JWT + JSON/Multipart)"| API["Express API Layer<br/>(Auth, RBAC, Validation, Routes)"]
-  API --> SVC["Domain & Transaction Services<br/>(Roster, MasterData, Impact, Batch/Job Imports, Audit)"]
-  SVC --> ENG["@datastraw/scheduling-engine<br/>(Demand, Allocation, Generate, Validate, Conflicts, Impact)"]
-  SVC --> DB[("MongoDB Atlas<br/>20 Collections + Replica Set ACID Transactions")]
-  API -.->|"Shared Schemas & DTOs"| CTR["@datastraw/contracts (Zod)"]
-  UI -.->|"Aligned Contracts"| CTR
+flowchart TD
+    A[Load monthly scheduling inputs] --> B[Resolve operating rules]
+    B --> C[Build daily staffing demands]
+    C --> D[Determine employee eligibility]
+    D --> E[Plan weekly offs]
+    E --> F[Joint date-wide allocation]
+    F --> G[Attempt safe gap repair]
+    G --> H[Independent validation]
+    H --> I{Blocking conflicts?}
+    I -->|Yes| J[Save draft with conflicts]
+    I -->|No| K[Save validated roster]
+    J --> L[Manager review and correction]
+    K --> M[Manager publication]
+    L --> H
 ```
 
----
+### 5.2 Demand calculation
 
-## Data Model and Relationships
+The engine resolves the applicable operating rule for each brand-process and date.
 
-DataStraw persists data across **20 strict Mongoose collections** using `ObjectId` references, `YYYY-MM-DD` business dates, `YYYY-MM` months, and soft deactivation (`status: 'inactive'`):
+Rule precedence is:
 
-| Domain | Collections | Key Relationships & Indexes |
-|---|---|---|
-| **Workforce & Org** | `organizations`, `users`, `invitations`, `pods`, `employees`, `settings` | Users belong to an organization (`organizationId`, email unique); `employees.podId` links to `pods`; optional `pods.podLeadEmployeeId` references an active member of that pod (`employees`); `settings` holds company timezone, weekly-off quotas, search budget, and `masterDataRevision`. |
-| **Brand & Eligibility** | `brands`, `processes`, `brandProcesses`, `assignments` | `brandProcesses` enforces unique `(organizationId, brandId, processId)`; `assignments` implements effective-dated many-to-many links between `employees` and `brandProcesses` (`role: primary\|backup`, `exclusive`, optional `shiftStart`/`shiftEnd`). |
-| **Calendar & Leaves** | `workingRules`, `availability`, `leaves`, `holidays` | `workingRules` indexes `(organizationId, scopeKey, effectiveFrom, priority)`; `availability` stores fixed/preferred weekly offs and unavailable dates per employee; `leaves` stores leave requests with approval status; `holidays` indexes `(organizationId, date, scopeKey)`. |
-| **Rosters & Governance** | `rosters`, `rosterEntries`, `conflicts`, `auditEvents` | `rosters` indexes unique `(organizationId, month, version)` alongside `revision`, `masterDataRevision`, `inputHash`, and `contentHash`; `rosterEntries` stores one document per `(rosterId, employeeId, date)` with embedded `allocations[]` (no legacy top-level `assignmentId`/`brandProcessId`); `conflicts` deduplicates by `(rosterId, fingerprint)`; `auditEvents` is append-only (`updatedAt: false`). |
-| **Bulk Imports** | `importJobs`, `importBatches` | Store job/batch status, column mappings, validation counts, row-level errors, and idempotency keys without permanently storing raw spreadsheet files. |
+1. Brand-process rule.
+2. Brand rule.
+3. Company rule.
 
----
+Within the same scope, the latest applicable `effectiveFrom` takes precedence, with priority used as a tie-breaker.
 
-## Scheduling and Validation
+The resolved rule determines whether the process is open and the minimum number of employees required.
 
-### Roster Generation & Lifecycle Workflow
-1. **Select Month**: Pick target `YYYY-MM` (with optional `replaceDraft` to archive prior unpublished drafts).
-2. **Load Context**: Load settings, pods, active employees, brands, processes, brand-process mappings, active assignments, working rules, approved availability, approved/pending leaves, and holidays (including adjacent day boundaries for overnight shift checks).
-3. **Build Demands (`buildDemands`)**: Resolve whole-rule precedence (`brand_process` → `brand` → `company`), apply holiday closures and date exceptions, and emit daily staffing demands (`requiredMinStaff`).
-4. **Determine Eligibility**: Check active employee status, employment dates, active assignments, fixed weekly offs, approved unavailability, and approved leave/comp-off.
-5. **Weekly-Off Planning & Joint Allocation**: Place weekly offs using MRV + forward checking bounded by `searchBudgetNodes`, allocate open demands date-wide jointly (`allocateDateJointly`) so cross-brand floaters are not double-counted, and repair gaps by recalling soft weekly offs where valid.
-6. **Independent Validation (`validateRoster`)**: Recompute every hard and soft rule directly from the generated entries and source inputs without trusting generation state.
-7. **Conflict Reporting (`mergeConflicts`)**: Persist canonical conflicts with root causes and suggested fixes while automatically marking resolved conflicts.
-8. **Manager Review & Manual Edits**: Managers apply dry-run previews, edit cells/batches (`locked: true` by default), adjust master data, or clone published rosters.
-9. **Publish Gate**: Publishing requires explicit `POST /validate`, `status === 'validated'`, `blockingConflictCount === 0`, non-stale `masterDataRevision`, and verified `inputHash`/`contentHash`.
+### 5.3 Employee eligibility
 
-### Hard Constraints vs Soft Preferences
+An employee must satisfy the applicable hard eligibility conditions, including:
 
-| Hard Constraints (Must Pass to Validate & Publish) | Soft Preferences (Ranked / Reported as Warnings) |
+- Active employee status.
+- Valid employment date range.
+- Effective active assignment.
+- No approved blocking leave or comp-off.
+- No approved unavailable date.
+- No fixed weekly-off conflict.
+- No incompatible shift, exclusivity, or daily-cap constraint.
+
+Preferred weekly offs and other soft preferences are considered without silently overriding mandatory coverage requirements.
+
+### 5.4 Weekly-off planning and allocation
+
+The generation process uses:
+
+- Minimum Remaining Values (MRV) ordering.
+- Forward checking.
+- Bounded search using a node budget.
+- Joint date-wide allocation to avoid double-counting employees assigned across brands.
+- Safe repair by recalling eligible soft weekly offs when required.
+
+Search diagnostics record explored nodes and whether the configured budget was exhausted.
+
+### 5.5 Independent validation
+
+`validateRoster()` independently evaluates the generated entries against the source inputs.
+
+It checks coverage, eligibility, duplicate allocations, shift and overnight overlaps, exclusivity, daily assignment limits, weekly-off rules, and configured consecutive-work-day constraints.
+
+**A roster is not considered publishable merely because generation completed.** It must pass validation and satisfy the publication gate.
+
+### Hard constraints and soft preferences
+
+| Hard constraints | Soft preferences / warnings |
 |---|---|
-| Active employee & within employment start/end dates | Preferred weekly offs (`preferredWeeklyOffs`) |
-| Effective active assignment for `(employee, brandProcess, date)` | Month-clipped weekly-off quota when hard coverage conflicts |
-| Approved leave, approved comp-off, and approved unavailable dates | Primary role preferred over backup role (`priority`) |
-| Fixed weekly offs (`fixedWeeklyOffs`) | Fair balancing of monthly working days across employees |
-| Open operating calendar & non-closed holiday/exception dates | |
-| Minimum staffing met per open brand-process demand | |
-| No shift overlap (including overnight `[start, end)` cross-midnight checks in `Asia/Kolkata`), no exclusivity conflicts, no duplicate allocations, and daily cap respected | |
-| `maxConsecutiveWorkDays` limit when configured | |
+| Active employee and employment dates | Preferred weekly offs |
+| Valid effective assignment | Fair distribution of working days |
+| Approved leave and unavailability | Primary assignment preference |
+| Fixed weekly offs | Weekly-off quota when configured as soft |
+| Operating calendar and holiday closures | Other configured preferences |
+| Minimum required staffing | |
+| Shift overlap and exclusivity checks | |
+| Configured hard consecutive-day limits | |
 
 ---
 
-## Engineering Decisions – Assessment Q&A
+## 6. Architecture
 
-**Q1. How did you model employees, brands, processes, pods, and their relationships?**
+DataStraw follows a modular monolith architecture organized as an npm-workspaces monorepo.
 
-Employees, pods, brands, and processes are separate Mongoose collections scoped by `organizationId`. Each employee belongs to one `Pod` via `podId`, while a `Pod` optionally references an active member as `podLeadEmployeeId`. Brands and processes are linked through a junction collection (`brandProcesses`) enforcing a unique `(brandId, processId)` constraint with process-level `defaultMinStaff` and `priority`. Employee-to-work eligibility is modeled as a many-to-many effective-dated relationship in `assignments` connecting an `employeeId` to a `brandProcessId`, carrying `role` (`primary` or `backup`), `priority`, `exclusive` flag, optional `shiftStart`/`shiftEnd`, and `effectiveFrom`/`effectiveTo`. Rosters store one `rosterEntries` document per `(rosterId, employeeId, date)` with embedded `allocations[]`, supporting employees working across multiple brands cleanly.
+The application has two deployable parts:
 
-**Q2. How does your system generate a roster and determine whether it satisfies the required constraints?**
+- **Frontend:** Next.js application, deployed independently.
+- **Backend:** Express API, which invokes the scheduling engine in-process.
 
-Generation runs deterministically inside `@datastraw/scheduling-engine` using `generateRoster()`. It builds daily open demands via `buildDemands()`, evaluates per-employee daily hard blocks, splits the month into clipped weeks to plan weekly offs via MRV forward checking (respecting `searchBudgetNodes`), and runs joint date-wide matching (`allocateDateJointly`) so shared resources are never double-counted. It then attempts safe soft-off recall repair. Crucially, the generator never marks a roster valid by itself: `validateRoster()` runs independently over the final entries and raw inputs, verifying eligibility, shift/overnight timeline overlaps, exclusivity, daily caps, weekly-off rules, and distinct daily staffing coverage before updating status and conflicts.
+Shared TypeScript contracts help keep frontend requests and backend responses aligned.
 
-**Q3. How did you handle the difference between single-resource brands and brands with multiple employees?**
+### High-level architecture
 
-There is no separate hardcoded boolean or separate code path for single-resource vs multi-resource brands. Both use the exact same `BrandProcess` demands, `Assignment` links, and joint allocation engine. Single-resource brands naturally have `eligiblePool - requiredMinStaff <= 0`, so MRV ordering schedules their constrained demands first and weekly-off forward checking avoids scheduling soft offs on days with zero spare capacity. Multi-employee processes have positive slack, allowing fair day distribution (primary before backup, sorted by workload) and automatic coverage fallback if one employee takes leave while enough eligible peers remain.
+```mermaid
+flowchart TD
+    UI[Next.js Frontend]
+    API[Express REST API]
+    AUTH[Authentication and RBAC]
+    SVC[Domain and Transaction Services]
+    SNAP[Snapshot Builder]
+    ENG[Pure TypeScript Scheduling Engine]
+    DB[(MongoDB Atlas)]
+    CTR[Shared Zod Contracts]
 
-**Q4. What happens when an employee manages all processes for a brand but is unavailable on a required working day?**
+    UI -->|HTTPS / JSON / JWT| API
+    API --> AUTH
+    AUTH --> SVC
+    SVC --> SNAP
+    SNAP --> DB
+    SVC --> ENG
+    ENG --> SVC
+    SVC --> DB
+    UI -.-> CTR
+    API -.-> CTR
+```
 
-The scheduler never violates hard constraints to fabricate coverage numbers. Because fixed weekly offs, approved leaves, comp-offs, and approved unavailable dates hard-block eligibility, that employee is excluded from eligible candidates on the affected date (`eligiblePool = 0`, `assignableCapacity = 0`, `actualCoverage = 0`). `validateRoster()` records an `OFF`/`LEAVE`/`UNAVAILABLE` entry for the employee and emits one canonical `COVERAGE_GAP` blocking conflict for each affected `(date, brandProcessId)` with `rootCause: 'temporary_unavailability'`, naming the blocked employee, reason, and structured actions (`ASSIGN_BACKUP`, `ADD_ASSIGNMENT`, `CANCEL_OR_SHIFT_LEAVE`, `CLOSE_DAY`). Publishing stays blocked until a manager resolves the gap.
+### Layer responsibilities
 
-**Q5. How does your system handle conflicting requirements or insufficient staffing?**
+| Layer | Responsibility |
+|---|---|
+| Frontend | Screens, filters, roster calendar, conflict presentation, and user interactions |
+| Routes and controllers | HTTP routing, request parsing, schema validation, and response handling |
+| Services | Business use cases, transactions, orchestration, audit, and impact handling |
+| Repositories | Mongoose queries, indexes, and persistence operations |
+| Snapshot builder | Loads and maps database records into engine input |
+| Scheduling engine | Demand calculation, eligibility, allocation, generation, validation, conflicts, and impact analysis |
+| MongoDB | Persistence, indexes, and transaction-backed data integrity |
 
-When any demand falls short of `requiredMinStaff` or a hard constraint is violated, the validator computes canonical conflicts deduplicated by deterministic fingerprints and classifies coverage gaps with four-tier root-cause precedence: `insufficient_eligible` (assigned/eligible pool smaller than demand), `schedule_caused_gap` (capacity existed but remained unassigned), `temporary_unavailability` (pool reduced by leave/weekly-off blocks), and `allocation_conflict` (cross-brand exclusivity, shift overlap, or daily cap contention). `mergeConflicts()` updates open/resolved status across revalidations, exposes dry-run previews for corrective actions, and blocks publishing while `blockingConflictCount > 0`. Unmet soft weekly-off quotas emit non-blocking `warning` conflicts.
-
-**Q6. Which parts of the process did you automate, and which did you leave under human control? Why?**
-
-Calendar resolution, eligibility filtering, joint cross-brand allocation, weekly-off planning, gap repair via soft-off recall, independent validation, conflict root-cause classification, and cross-brand impact recalculation are automated because manually evaluating multi-brand overlaps across 30+ days is error-prone. Operational judgment remains strictly under human manager control: leave/availability approvals, master-data edits, assignment changes, accepting conflict suggestions (after previewing downstream brand impacts), manual cell overrides (locked by default), bulk import confirmation (`create_only` vs `upsert`), validation triggers, cloning, and final publishing—preserving accountability and auditability.
-
-**Q7. If the company doubled its team and brand count, what would you change about your solution?**
-
-To scale cleanly from ~30 employees to 60–100+ employees and doubled brand-process counts: (1) keep targeted compound MongoDB indexes (`{ organizationId, month, version }`, `{ rosterId, employeeId, date }`, `{ rosterId, date }`) and add cursor-based pagination where directory lists grow; (2) move heavy multi-month generation and >500-row batch imports onto an asynchronous job queue/worker using the existing `importBatches` state machine so HTTP requests stay fast; (3) partition `allocateDateJointly` across disconnected employee-brand components per date rather than solving one global bipartite graph; and (4) add Pino timing telemetry on `generateRoster` node expansions and MongoDB slow-query profiling.
-
-**Q8. If you had one additional week to work on this, what would you improve first?**
-
-First, I would replace the greedy tie-breaking repair step with a true min-cost max-flow or integer programming solver inside `@datastraw/scheduling-engine` to optimize weekend fairness and shift preference satisfaction while preserving determinism and hard constraints. Second, I would expand `scheduling-engine` property-based tests around adjacent-month overnight transitions (`D-1` to `D+1` across month boundaries) and concurrent multi-batch API stress tests. Third, I would add Playwright end-to-end browser tests covering the full UI flow (ZIP import → generate → conflict preview/apply → validate → publish → clone) and server-sent progress events for large batch imports.
+The frontend displays server-confirmed coverage and conflict information; it does not independently invent scheduling outcomes.
 
 ---
 
-## Installation and Local Setup
+## 7. Data model
 
-### Prerequisites
-- **Node.js 20+** and **npm 10+**
-- **MongoDB Atlas** cluster (or local MongoDB running with `--replSet rs0` initialized via `rs.initiate()`, required for multi-document ACID transactions)
+The data model separates operational entities and uses references to represent their relationships.
 
-### 1. Clone and Install Dependencies
+### Core relationships
 
-```bash
-git clone <your-github-repo-url>
-cd Roster_Management
-
-# Install backend workspace packages
-cd backend
-npm install
-
-# Install frontend dependencies
-cd ../frontend
-npm install
+```mermaid
+erDiagram
+    POD ||--o{ EMPLOYEE : contains
+    BRAND ||--o{ BRAND_PROCESS : defines
+    PROCESS ||--o{ BRAND_PROCESS : participates_in
+    EMPLOYEE ||--o{ ASSIGNMENT : receives
+    BRAND_PROCESS ||--o{ ASSIGNMENT : staffed_by
+    EMPLOYEE ||--o{ AVAILABILITY : has
+    EMPLOYEE ||--o{ LEAVE : requests
+    ROSTER ||--o{ ROSTER_ENTRY : contains
+    EMPLOYEE ||--o{ ROSTER_ENTRY : scheduled_in
+    ROSTER_ENTRY ||--o{ ALLOCATION : includes
 ```
 
-### 2. Configure Environment Variables
+### Collection groups
 
-```bash
-# Backend environment
-cd backend
-cp .env.example .env
-# Edit backend/.env with your MONGODB_URI and strong JWT_SECRET
+| Domain | Collections |
+|---|---|
+| Organization and workforce | `organizations`, `users`, `invitations`, `pods`, `employees`, `settings` |
+| Brands and assignments | `brands`, `processes`, `brandProcesses`, `assignments` |
+| Calendar and availability | `workingRules`, `availability`, `leaves`, `holidays` |
+| Roster governance | `rosters`, `rosterEntries`, `conflicts`, `auditEvents` |
+| Imports | `importJobs`, `importBatches` |
 
-# Frontend environment
-cd ../frontend
-cp .env.example .env.local
-# Ensure NEXT_PUBLIC_API_BASE_URL=http://localhost:4000/api/v1
-```
+The README's current implementation inventory is 20 collections. Confirm the final collection count against the actual Mongoose model registrations before submission.
 
-### 3. Seed Sample Data (Optional)
+### Important modelling decisions
 
-```bash
-cd backend
-npm run seed
-```
-
-### 4. Start Backend and Frontend
-
-```bash
-# Terminal 1 — Backend API (runs on http://localhost:4000)
-cd backend
-npm run dev
-
-# Terminal 2 — Frontend UI (runs on http://localhost:3000)
-cd frontend
-npm run dev
-```
-
-### 5. Build, Typecheck, and Test Commands
-
-```bash
-# Backend typecheck, build, and Vitest test suites
-cd backend
-npm run typecheck
-npm run build
-npm test
-
-# Frontend TypeScript check and Next.js production build
-cd frontend
-npx tsc --noEmit
-npm run build
-```
-
-*(Note: No dedicated ESLint script is configured in the `package.json` manifests; TypeScript strict checking (`tsc --noEmit`) serves as the static check across all packages.)*
+- Employees, brands, processes, and pods are separate entities.
+- `brandProcesses` models the many-to-many relationship between brands and processes.
+- `assignments` models effective-dated employee-to-brand-process relationships.
+- A roster entry represents one employee on one date.
+- A roster entry can contain multiple allocations, allowing one employee to cover multiple eligible responsibilities on the same day.
+- Coverage is derived from validated allocations rather than maintained as an independent counter.
+- Business dates use `YYYY-MM-DD` strings to avoid timezone-induced date shifts.
 
 ---
 
-## Environment Variables
+## 8. Roster lifecycle
 
-### Backend (`backend/.env.example`)
+The roster lifecycle separates generation, validation, publication, and subsequent changes.
 
-| Variable | Description | Example Placeholder |
-|---|---|---|
-| `NODE_ENV` | Runtime environment (`development` \| `test` \| `production`) | `development` |
-| `PORT` | Express HTTP port | `4000` |
-| `MONGODB_URI` | MongoDB Atlas SRV connection string or local replica-set URI | `mongodb+srv://<username>:<password>@<cluster-host>/datastraw?retryWrites=true&w=majority` |
-| `JWT_SECRET` | JWT HMAC signing secret (16+ chars, use 32+ chars in prod) | `replace-with-a-strong-random-32-plus-char-secret` |
-| `JWT_EXPIRY` | Access token lifetime | `12h` |
-| `CORS_ORIGIN` | Comma-separated allowed frontend origins | `http://localhost:3000` |
-| `COMPANY_TIMEZONE` | Default scheduling IANA timezone | `Asia/Kolkata` |
-| `UPLOAD_MAX_SIZE` | Single-file max upload size in bytes | `5242880` |
-| `TEMP_UPLOAD_DIR` | Temporary upload staging directory | `./tmp/uploads` |
-| `LOG_LEVEL` | Pino log level | `info` |
-| `SEED_MANAGER_EMAIL` | Optional seed script manager email | `manager@datastraw.local` |
-| `SEED_MANAGER_PASSWORD` | Optional seed script manager password | `ChangeMe123!` |
-| `SEED_POD_LEAD_PASSWORD` | Optional seed script pod lead password | `ChangeMe123!` |
-| `SEED_EMPLOYEE_PASSWORD` | Optional seed script employee password | `ChangeMe123!` |
+```mermaid
+stateDiagram-v2
+    [*] --> Draft
+    Draft --> Validated: Validation passes
+    Draft --> Draft: Conflicts remain
+    Validated --> Draft: Manual edit or revalidation failure
+    Validated --> Published: Publish gate passes
+    Published --> Superseded: New version published
+    Published --> Draft: Clone into a new draft
+    Superseded --> Archived
+```
 
-### Frontend (`frontend/.env.example`)
+### Publication requirements
 
-| Variable | Description | Example Placeholder |
-|---|---|---|
-| `NEXT_PUBLIC_API_BASE_URL` | Backend REST API base URL (including `/api/v1`) | `http://localhost:4000/api/v1` |
-| `VITE_API_BASE_URL` | Fallback alias supported by `next.config.mjs` and API client | `http://localhost:4000/api/v1` |
+Publishing requires:
 
----
+- A validated roster.
+- Zero open blocking conflicts.
+- Current roster revision.
+- Non-stale master data.
+- Matching input and content hashes.
+- Successful server-side publication checks.
 
-## Deployment
-
-### Database — MongoDB Atlas
-1. Provision an Atlas cluster (transactions work out-of-the-box on Atlas replica sets).
-2. Whitelist Render egress IPs (or configure network access appropriately) and create a dedicated database user.
-
-### Backend — Render (Web Service)
-- **Root Directory**: `backend`
-- **Build Command**: `npm ci && npm run build`
-- **Start Command**: `npm run start`
-- **Health Check Path**: `/api/v1/health`
-- **Environment Variables**: `NODE_ENV=production`, `MONGODB_URI`, `JWT_SECRET`, `JWT_EXPIRY`, `CORS_ORIGIN=<https://your-vercel-app.vercel.app>`, `COMPANY_TIMEZONE=Asia/Kolkata`.
-
-### Frontend — Vercel (Next.js)
-- **Root Directory**: `frontend`
-- **Framework Preset**: Next.js
-- **Build Command**: `npm run build`
-- **Output Directory**: `.next`
-- **Environment Variables**: `NEXT_PUBLIC_API_BASE_URL=<https://your-render-service.onrender.com/api/v1>`.
+Published entries are not edited in place. A new draft is created when a published schedule needs modification.
 
 ---
 
-## Project Structure
+## 9. Conflict detection
+
+The validator classifies coverage gaps using root-cause categories:
+
+| Root cause | Meaning |
+|---|---|
+| `insufficient_eligible` | The assigned or eligible employee pool is smaller than the required staffing level |
+| `schedule_caused_gap` | Eligible capacity existed but was not successfully allocated |
+| `temporary_unavailability` | Leave, weekly offs, or approved unavailability reduced the available pool |
+| `allocation_conflict` | Shift overlap, exclusivity, or daily assignment limits prevented allocation |
+
+Conflicts are deduplicated using deterministic fingerprints. Revalidation updates existing conflicts and marks resolved conflicts accordingly.
+
+### Example: single-resource employee becomes unavailable
+
+Suppose one employee manages every process for a brand.
+
+If that employee becomes unavailable on a required operating day:
+
+1. The employee is excluded from the eligible pool.
+2. The affected brand-process demands are recalculated.
+3. The validator identifies insufficient coverage.
+4. Blocking coverage conflicts are recorded.
+5. The manager receives possible corrective actions, such as assigning a backup or changing the assignment configuration.
+6. Publication remains blocked until the coverage gap is resolved.
+
+The system does not fabricate coverage or silently ignore the employee's unavailability.
+
+---
+
+## 10. Technology stack
+
+| Area | Technologies |
+|---|---|
+| Frontend framework | Next.js 16, React 19 |
+| Language | TypeScript 5.7 |
+| Styling and UI | Tailwind CSS 4, Base UI, Lucide React |
+| Backend | Node.js 20+, Express 4 |
+| Validation and contracts | Zod |
+| Database | MongoDB Atlas |
+| ODM | Mongoose 8 |
+| Authentication | JWT, bcryptjs |
+| Security middleware | Helmet, CORS, express-rate-limit |
+| Logging | Pino |
+| File imports | Multer, csv-parse, csv-stringify, ExcelJS, JSZip |
+| Testing | Vitest, Supertest, mongodb-memory-server |
+| Frontend data and forms | React Hook Form and the project's typed API client |
+| Deployment targets | Vercel and Render |
+
+The scheduling engine and shared contracts are maintained as internal TypeScript workspace packages.
+
+---
+
+## 11. Project structure
+
+The following is the logical structure described by the project documentation. Keep this tree synchronized with the actual Git repository before publishing.
 
 ```text
 Roster_Management/
 ├── README.md
 ├── .gitignore
+│
 ├── backend/
 │   ├── .env.example
-│   ├── package.json                  # npm workspaces root (@datastraw/api, contracts, scheduling-engine)
+│   ├── package.json
 │   ├── tsconfig.base.json
-│   ├── docs/API.md
-│   ├── apps/api/
-│   │   └── src/
-│   │       ├── app.ts                # Express setup & /api/v1 router mounts
-│   │       ├── server.ts             # MongoDB connection & graceful HTTP startup
-│   │       ├── config/               # Env schema, Pino logger, DB transaction helper
-│   │       ├── middleware/           # Auth, RBAC, Multer uploads, requestId, error handler
-│   │       ├── models/               # 20 strict Mongoose schemas & indexes
-│   │       ├── routes/               # 19 Express route modules under /api/v1
-│   │       ├── services/             # Auth, org, masterData, roster, impact, reports, audit
-│   │       ├── imports/              # CSV/XLSX/ZIP parsers, safe archive extractor, batch & job importers
-│   │       ├── seeds/                # Deterministic idempotent demo dataset seeder
-│   │       └── tests/                # Vitest + Supertest integration test suites
+│   ├── docs/
+│   │   └── API.md
+│   │
+│   ├── apps/
+│   │   └── api/
+│   │       └── src/
+│   │           ├── app.ts
+│   │           ├── server.ts
+│   │           ├── config/
+│   │           ├── middleware/
+│   │           ├── models/
+│   │           ├── routes/
+│   │           ├── services/
+│   │           ├── imports/
+│   │           ├── seeds/
+│   │           └── tests/
+│   │
 │   └── packages/
-│       ├── contracts/src/            # Shared Zod schemas, enums, DTOs, error codes
-│       └── scheduling-engine/src/    # Pure TS engine: calendar, demand, eligibility, allocation, generate, validate, conflicts, impact, hash
+│       ├── contracts/
+│       │   └── src/
+│       └── scheduling-engine/
+│           └── src/
+│
 └── frontend/
     ├── .env.example
     ├── next.config.mjs
     ├── package.json
-    ├── app/                          # Next.js App Router, global CSS, layout metadata
+    ├── app/
     ├── components/
-    │   ├── datastaw/                 # AppShell sidebar, auth UI, roster (Weekly/Monthly/Yearly), conflicts, imports wizard, setup, reports
-    │   └── ui/                       # Reusable UI components
-    ├── public/                       # Brand favicons & icons
-    └── src/services/api/             # Typed REST API client & domain API modules
+    ├── public/
+    └── src/
+        └── services/
+            └── api/
 ```
 
 ---
 
-## Testing
+## 12. Installation and local setup
 
-Automated tests run against **MongoDB Memory Server** (WiredTiger replica set for real transaction testing) via Vitest and Supertest:
+### Prerequisites
+
+- Node.js 20 or later.
+- npm 10 or later.
+- MongoDB Atlas cluster, or a local MongoDB replica set configured for transactions.
+- Git.
+
+### 12.1 Clone the repository
 
 ```bash
-# Run all backend workspaces tests (API + scheduling engine)
+git clone <your-github-repository-url>
+cd Roster_Management
+```
+
+### 12.2 Install backend dependencies
+
+```bash
 cd backend
+npm install
+```
+
+The backend workspace contains the API, shared contracts, and scheduling engine packages.
+
+### 12.3 Install frontend dependencies
+
+Open a second terminal from the repository root:
+
+```bash
+cd frontend
+npm install
+```
+
+### 12.4 Configure environment variables
+
+Backend:
+
+```bash
+cd backend
+cp .env.example .env
+```
+
+Set the MongoDB connection string and a strong JWT secret in `backend/.env`.
+
+Frontend:
+
+```bash
+cd frontend
+cp .env.example .env.local
+```
+
+Configure the frontend API base URL to point to the local backend.
+
+### 12.5 Seed demo data
+
+From the backend directory:
+
+```bash
+npm run seed
+```
+
+Run this only if the seed script is configured and you intend to populate the target database with demo data.
+
+### 12.6 Start the backend
+
+```bash
+cd backend
+npm run dev
+```
+
+Expected local API address, if using the documented default port:
+
+```text
+http://localhost:4000
+```
+
+### 12.7 Start the frontend
+
+In another terminal:
+
+```bash
+cd frontend
+npm run dev
+```
+
+Expected local frontend address:
+
+```text
+http://localhost:3000
+```
+
+### 12.8 Build and test
+
+Backend:
+
+```bash
+cd backend
+npm run typecheck
+npm run build
 npm test
 ```
 
-Latest verified test & build execution (34/34 automated tests passing):
-- **`@datastraw/scheduling-engine`**: `src/__tests__/engine.test.ts` — **10/10 tests passing** (determinism, calendars, shift/overnight overlaps, weekly-off quotas, exclusivity, joint allocation, validator edge cases).
-- **`@datastraw/api`**: **7/7 test suites, 24/24 tests passing**:
-  - `batchImports.test.ts` (9 tests: multi-file CSV/XLSX & ZIP extraction, unsafe ZIP rejection, circular Pod ↔ Pod Lead resolution, `joinDate`/`startDate` ambiguity, transaction rollback on mid-commit failure, idempotent retry, ZIP template bundle download)
-  - `bulkImports.test.ts` (4 tests: single-file CSV/XLSX upload, mapping, validation, commits, error reports)
-  - `tc31To50.test.ts` (4 tests: Architecture v1.1 revision concurrency, dry-run edits, conflict action preview/apply, contentHash/masterDataRevision gating, budget truncation)
-  - `multiTenantAuth.test.ts` (2 tests: owner/employee self-registration, invitations, tenant isolation)
-  - `rosterLifecycleAndImpact.test.ts` (2 tests: draft → validated → published, clone, replaceDraft, seed scenarios)
-  - `masterDataAndAuth.test.ts` (2 tests: auth/RBAC, pod lead integrity, assignment overlap validation)
-  - `e2eIntegration.test.ts` (1 test: full end-to-end REST workflow)
-- **`frontend`**: `npx tsc --noEmit` and `npm run build` (Next.js production build) passing with zero TypeScript errors. *(No automated frontend unit/browser test suite is configured.)*
+Frontend:
+
+```bash
+cd frontend
+npx tsc --noEmit
+npm run build
+```
+
+> **Repository verification:** These commands reflect the supplied project README. Check the actual package scripts and workspace configuration before relying on them. If the repository has changed, update this section to match the current manifests.
 
 ---
 
-## Future Improvements
+## 13. Environment variables
 
-- Weighted fairness optimization across weekend and overnight shifts using min-cost max-flow or constraint programming.
-- Asynchronous background job queue with SSE/WebSocket progress streaming for ultra-large (>1,500-row) batch imports and multi-month roster generations.
-- Auto-generated OpenAPI 3.1 / Swagger specification derived directly from `@datastraw/contracts` Zod schemas.
-- Automated Playwright end-to-end UI tests covering multi-step browser workflows.
+Do not commit real credentials, database connection strings, JWT secrets, or production tokens.
+
+### Backend — `backend/.env.example`
+
+| Variable | Purpose | Example |
+|---|---|---|
+| `NODE_ENV` | Runtime environment | `development` |
+| `PORT` | API port | `4000` |
+| `MONGODB_URI` | MongoDB connection string | `mongodb+srv://<user>:<password>@<cluster>/<database>` |
+| `JWT_SECRET` | JWT signing secret | `<strong-random-secret>` |
+| `JWT_EXPIRY` | Access-token lifetime | `12h` |
+| `CORS_ORIGIN` | Allowed frontend origins | `http://localhost:3000` |
+| `COMPANY_TIMEZONE` | Scheduling timezone | `Asia/Kolkata` |
+| `UPLOAD_MAX_SIZE` | Maximum upload size in bytes | `5242880` |
+| `TEMP_UPLOAD_DIR` | Temporary upload directory | `./tmp/uploads` |
+| `LOG_LEVEL` | Pino logging level | `info` |
+| `SEED_MANAGER_EMAIL` | Optional seed manager email | `manager@example.local` |
+| `SEED_MANAGER_PASSWORD` | Optional seed manager password | `<local-only-password>` |
+| `SEED_POD_LEAD_PASSWORD` | Optional seed pod-lead password | `<local-only-password>` |
+| `SEED_EMPLOYEE_PASSWORD` | Optional seed employee password | `<local-only-password>` |
+
+### Frontend — `frontend/.env.example`
+
+| Variable | Purpose | Example |
+|---|---|---|
+| `NEXT_PUBLIC_API_BASE_URL` | Backend API base URL | `http://localhost:4000/api/v1` |
+| `VITE_API_BASE_URL` | Compatibility alias, if used by the API client | `http://localhost:4000/api/v1` |
+
+Only retain environment variables that are actually read by the application. The `.env.example` files should match the backend and frontend environment schemas.
 
 ---
 
-## License
+## 14. Testing
 
-No `LICENSE` file is currently present in this repository. All rights reserved by the repository author unless a license is added later.
+The supplied project documentation reports an automated test baseline of **34 passing tests**.
+
+### Reported results
+
+| Test area | Reported result |
+|---|---:|
+| Scheduling engine | 10/10 |
+| Backend API | 24/24 |
+| Total | **34/34** |
+
+### Scheduling engine coverage
+
+The reported engine tests cover:
+
+- Deterministic generation.
+- Calendar and operating-rule behaviour.
+- Shift and overnight overlap checks.
+- Weekly-off quotas.
+- Exclusivity.
+- Joint resource allocation.
+- Validator edge cases.
+
+### Backend API coverage
+
+The reported backend suites include:
+
+- Batch CSV/XLSX and ZIP imports.
+- Unsafe archive rejection.
+- Import mapping and validation.
+- Transaction rollback and idempotent retries.
+- Revision concurrency.
+- Dry-run edit and conflict-action workflows.
+- Multi-tenant authentication and isolation.
+- Roster lifecycle and impact handling.
+- Master-data and authorization checks.
+- End-to-end REST workflow.
+
+### Frontend checks
+
+The supplied documentation reports:
+
+- `npx tsc --noEmit` passing.
+- `npm run build` passing.
+- No dedicated automated frontend unit or browser-test suite configured.
+
+**Important:** The numbers above are the results reported in the project notes, not a live test execution performed while preparing this README. Re-run the commands before submission and update the results and verification date.
+
+---
+
+## 15. Deployment
+
+The documented deployment targets are MongoDB Atlas, Render, and Vercel.
+
+### Database — MongoDB Atlas
+
+1. Create a MongoDB Atlas cluster.
+2. Create a dedicated database user.
+3. Configure network access for the deployed backend.
+4. Add the connection string to the backend environment variables.
+5. Ensure the deployment configuration supports the transactions used by the application.
+
+### Backend — Render
+
+Documented configuration:
+
+| Setting | Value |
+|---|---|
+| Service type | Web Service |
+| Root directory | `backend` |
+| Build command | `npm ci && npm run build` |
+| Start command | `npm run start` |
+| Health check | `/api/v1/health` |
+
+Configure the required production environment variables in Render.
+
+### Frontend — Vercel
+
+Documented configuration:
+
+| Setting | Value |
+|---|---|
+| Framework | Next.js |
+| Root directory | `frontend` |
+| Build command | `npm run build` |
+| Output | `.next` |
+
+Set `NEXT_PUBLIC_API_BASE_URL` to the deployed backend API URL.
+
+### Deployment links
+
+- **Application:** [Add verified live URL]
+- **API health endpoint:** [Add verified endpoint URL]
+- **Repository:** [Add GitHub URL]
+
+Do not mark the application as deployed until the public application and API have been tested.
+
+---
+
+## 16. Assessment questions and engineering decisions
+
+This section addresses the eight reasoning questions specified in the DataStraw internship assignment.
+
+### Q1. How did you model employees, brands, processes, pods, and their relationships?
+
+Employees, pods, brands, and processes are separate collections. An employee belongs to a pod through `podId`, and a pod can reference a pod lead who must be an active member of that pod.
+
+Brands and processes are connected through the `brandProcesses` junction collection. This supports multiple processes per brand and reuse of a process across brands.
+
+The `assignments` collection represents the effective-dated many-to-many relationship between employees and brand-process units. Each assignment stores its employee, brand-process, effective dates, role, priority, exclusivity, and optional shift window.
+
+Roster entries are stored per employee per date and contain an `allocations[]` array. This supports employees covering multiple eligible brand-process responsibilities on the same day.
+
+### Q2. How does your system generate a roster and determine whether it satisfies the required constraints?
+
+The deterministic `generateRoster()` pipeline builds daily demand from resolved operating rules, determines employee eligibility, plans weekly offs, and performs joint date-wide allocation.
+
+MRV ordering and forward checking guide the bounded weekly-off search. The allocator considers shared employees jointly so one employee is not counted as available independently for multiple conflicting responsibilities.
+
+The resulting entries are then passed to `validateRoster()`. The validator recomputes eligibility, coverage, overlaps, exclusivity, daily caps, and weekly-off rules from the source inputs. Generation and validation are separate so a generated result is not automatically trusted.
+
+### Q3. How did you handle the difference between single-resource brands and brands with multiple employees?
+
+The system does not require separate hardcoded scheduling paths for these two patterns.
+
+Both use the same brand-process demand model and employee assignment relationships. A single-resource brand naturally has little or no staffing slack, so its constrained requirements receive priority during planning.
+
+A multi-employee process can use its available staffing capacity to distribute work and provide backup coverage when one employee is unavailable, provided the remaining eligible employees can satisfy the demand.
+
+### Q4. What happens when an employee manages all processes for a brand but is unavailable on a required working day?
+
+The employee is excluded from the eligible pool for the affected date when a hard availability block applies.
+
+The validator then identifies the uncovered brand-process requirements and records blocking coverage conflicts. The manager can review possible actions, such as assigning a qualified backup, adding an assignment, changing an approved leave where operationally appropriate, or adjusting the operating requirement.
+
+The application does not report coverage that does not actually exist. Publication remains blocked until the blocking conflicts are resolved.
+
+### Q5. How does your system handle conflicting requirements or insufficient staffing?
+
+The validator compares required staffing with eligible and actual coverage. Coverage gaps are deduplicated using deterministic fingerprints and classified by root cause:
+
+- `insufficient_eligible`
+- `schedule_caused_gap`
+- `temporary_unavailability`
+- `allocation_conflict`
+
+Conflicts include their affected date, brand-process, staffing details, severity, and possible corrective actions. Revalidation updates existing conflicts and marks resolved conflicts accordingly.
+
+Blocking conflicts prevent publication. Soft preference violations can be represented as warnings rather than treated as mandatory coverage failures.
+
+### Q6. Which parts of the process did you automate, and which did you leave under human control? Why?
+
+The system automates calendar resolution, demand calculation, eligibility checks, weekly-off planning, joint allocation, gap repair, independent validation, conflict classification, and impact analysis.
+
+Human managers retain control over leave and availability decisions, master-data changes, assignment changes, acceptance of suggested corrective actions, manual overrides, import commit choices, and final roster publication.
+
+This separation automates repetitive constraint checking while preserving human accountability for operational decisions.
+
+### Q7. If the company doubled its team and brand count, what would you change about your solution?
+
+I would first profile generation and database queries using realistic larger datasets. I would preserve compound indexes and add cursor-based pagination where directory and reporting data grow.
+
+For heavier generation and large imports, I would introduce an asynchronous job queue and worker process so long-running work does not occupy ordinary HTTP requests.
+
+I would also partition date-level allocation across disconnected employee-brand components where possible, and add performance telemetry for search-node expansion, allocation, and database queries.
+
+### Q8. If you had one additional week to work on this, what would you improve first?
+
+I would prioritize stronger scheduling optimization and verification.
+
+First, I would evaluate a min-cost max-flow or constraint-programming approach for improving fairness and preference satisfaction while preserving hard constraints and deterministic behaviour.
+
+Second, I would expand edge-case and property-based tests around overnight shifts, adjacent-month boundaries, concurrent edits, and larger datasets.
+
+Third, I would add Playwright end-to-end tests for the complete import, generation, conflict resolution, validation, publication, and clone workflow.
+
+---
+
+## 17. Security and data integrity
+
+The application documents the following safeguards:
+
+- Password hashing with `bcryptjs`.
+- JWT authentication and server-side token invalidation.
+- Server-side role-based authorization.
+- Organization-scoped data access.
+- Request validation using shared Zod schemas.
+- Mongoose schema validation and database indexes.
+- Rate limiting for authentication endpoints.
+- Helmet security middleware.
+- Environment-based secret management.
+- Optimistic concurrency for roster edits.
+- Transaction-backed critical writes and publication.
+- Append-only audit events.
+- Safe CSV/XLSX/ZIP import validation.
+
+Security controls must be enforced on the backend. Hiding a UI action is not a substitute for authorization.
+
+---
+
+## 18. Limitations and future improvements
+
+The following are potential next steps, rather than claims of already implemented functionality.
+
+1. **Scheduling optimization:** Explore min-cost max-flow or constraint programming to improve fairness and preference satisfaction.
+2. **Background processing:** Introduce asynchronous workers and progress updates for large imports and multi-month generation.
+3. **API documentation:** Generate an OpenAPI 3.1 specification from shared Zod contracts.
+4. **Browser automation:** Add Playwright end-to-end tests for critical manager workflows.
+5. **Performance testing:** Benchmark larger employee, brand, process, and assignment datasets.
+6. **Operational notifications:** Add notifications for roster changes and approval events.
+7. **Advanced reporting:** Expand workforce fairness, workload distribution, and historical coverage analysis.
+
+The primary priority remains reliable scheduling, accurate coverage, and explainable conflicts.
+
+---
+
+## 19. Documentation
+
+Additional project documentation should be maintained alongside this README.
+
+| Document | Purpose |
+|---|---|
+| `docs/architecture.md` | System architecture, components, and design decisions |
+| `docs/API.md` | API endpoints, request schemas, responses, and error codes |
+| `docs/assumptions.md` | Configurable assumptions and business-rule decisions |
+| Phase 1 Project Blueprint | Requirements, functional scope, acceptance criteria, and test catalogue |
+| Phase 2 Architecture Specification | Detailed architecture, scheduling design, persistence, and implementation guidance |
+
+---
+
+## 20. License
+
+No `LICENSE` file was present in the supplied repository documentation.
+
+Unless a license is added, all rights remain with the repository author. Add an explicit license file if you intend to grant others permission to use, modify, or distribute this project.
+
+---
+
+**Built as part of the DataStraw Smart Roster Management System internship assessment.**
