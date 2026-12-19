@@ -369,9 +369,9 @@ export function ImportWizardModal({
               return (
                 <div style={{ marginTop: 12 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                    <b style={{ fontSize: 14 }}>Column mapping</b>
+                    <b style={{ fontSize: 11 }}>Column mapping</b>
                     {missingRequired.length > 0 && (
-                      <span style={{ color: '#AC5D50', fontSize: 13 }}>
+                      <span style={{ color: '#AC5D50', fontSize: 10 }}>
                         Missing required: {missingRequired.join(', ')}
                       </span>
                     )}
@@ -384,7 +384,7 @@ export function ImportWizardModal({
                         color: '#875F2A',
                         borderRadius: 7,
                         padding: '8px 10px',
-                        fontSize: 13,
+                        fontSize: 10,
                         marginBottom: 8,
                       }}
                     >
@@ -399,7 +399,7 @@ export function ImportWizardModal({
                       const isMissing = missingRequired.includes(targetField)
                       return (
                         <div key={targetField} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                          <div style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 13 }}>
+                          <div style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 10 }}>
                             <span style={{ minWidth: 112, fontWeight: 600 }}>
                               {targetField}
                               {requiredSet.has(targetField) && <span style={{ color: '#C84B4B' }}> *</span>}
@@ -422,7 +422,7 @@ export function ImportWizardModal({
                             </select>
                           </div>
                           {amb && (
-                            <span style={{ fontSize: 12, color: '#9B7431', paddingLeft: 118 }}>
+                            <span style={{ fontSize: 9, color: '#9B7431', paddingLeft: 118 }}>
                               Choose between: {amb.candidates.join(' or ')}
                             </span>
                           )}
@@ -432,7 +432,7 @@ export function ImportWizardModal({
                   </div>
 
                   <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 10 }}>
-                    <span style={{ fontSize: 13, fontWeight: 600 }}>Import mode:</span>
+                    <span style={{ fontSize: 10, fontWeight: 600 }}>Import mode:</span>
                     <select
                       className="filter-select"
                       value={importMode}
