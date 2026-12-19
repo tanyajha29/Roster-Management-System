@@ -135,7 +135,7 @@ export function ImportsHistoryView({
                             </span>
                             <div>
                               <b>{b.batchId}</b>
-                              <div className="muted-cell" style={{ fontSize: 11 }}>
+                              <div className="muted-cell" style={{ fontSize: 13 }}>
                                 {b.archiveFileName || `${b.totals.totalFiles} file(s)`}
                               </div>
                             </div>

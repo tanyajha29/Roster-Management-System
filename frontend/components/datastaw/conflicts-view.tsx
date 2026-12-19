@@ -6,7 +6,6 @@ import {
   CalendarDays,
   Check,
   CheckCircle2,
-  ChevronDown,
   Eye,
   Info,
   RefreshCw,
@@ -52,6 +51,16 @@ function formatBlockReason(reason: string): string {
   return spaced ? spaced.charAt(0).toUpperCase() + spaced.slice(1) : 'Unavailable'
 }
 
+function getRestrictionStatus(reason: string): string {
+  const normalized = reason.trim().toLowerCase()
+  if (normalized.includes('leave') || normalized.includes('comp_off')) return 'On approved leave'
+  if (normalized.includes('weekly_off')) return 'Weekly off'
+  if (normalized.includes('unavail')) return 'Unavailable'
+  if (normalized.includes('holiday')) return 'Holiday'
+  if (normalized.includes('already_scheduled') || normalized.includes('max_assignments')) return 'At daily limit'
+  return 'Restricted on date'
+}
+
 function getNamedLabel(
   entity: string | { _id: string; code?: string; name?: string } | null | undefined,
   fallback: string,
@@ -66,133 +75,191 @@ export function getConflictTitle(c: Pick<ConflictDto, 'rootCause' | 'type' | 're
   const eligible = c.eligiblePool ?? 0
   switch (c.rootCause) {
     case 'insufficient_eligible':
-      if (eligible > 0 && eligible < req) return 'Too few eligible employees available'
-      return 'No available eligible employee'
+      if (eligible > 0 && eligible < req) return 'Insufficient Eligible Employees'
+      return 'Insufficient Eligible Employees'
     case 'temporary_unavailability':
-      return 'Employee temporarily unavailable'
+      return 'Temporary Employee Unavailability'
     case 'schedule_caused_gap':
-      return 'Assigned employees scheduled elsewhere'
+      return 'Staff Committed to Other Shifts'
     case 'allocation_conflict':
-      return 'Conflicting shift or assignment allocation'
+      return 'Shift Allocation Conflict'
     default:
       break
   }
-  if (c.type === 'HARD_CONSTRAINT_VIOLATION') return 'Scheduling rule violation'
-  if (c.type === 'SOFT_QUOTA_WARNING') return 'Scheduling preference warning'
-  return 'Daily staffing coverage gap'
+  if (c.type === 'HARD_CONSTRAINT_VIOLATION') return 'Scheduling Rule Conflict'
+  if (c.type === 'SOFT_QUOTA_WARNING') return 'Scheduling Preference Warning'
+  return 'Staffing Coverage Gap'
 }
 
-function buildWhyExplanation(c: ConflictDto, brandName: string, processName: string): string {
-  const target = processName ? `${brandName} (${processName})` : brandName
+function getRootCauseLabel(c: ConflictDto): string {
+  switch (c.rootCause) {
+    case 'insufficient_eligible':
+      return 'No eligible employees available to cover this shift'
+    case 'temporary_unavailability':
+      return 'Assigned employee is temporarily unavailable'
+    case 'schedule_caused_gap':
+      return 'Eligible employees are already scheduled elsewhere'
+    case 'allocation_conflict':
+      return 'Conflicting shift or assignment restriction'
+    default:
+      if (c.type === 'HARD_CONSTRAINT_VIOLATION') return 'Hard scheduling constraint violated'
+      if (c.type === 'SOFT_QUOTA_WARNING') return 'Soft preference or workload notice'
+      return 'Required headcount exceeds scheduled coverage'
+  }
+}
+
+function buildProblemSummary(c: ConflictDto, brandName: string, processName: string): string {
+  const scopeLabel = processName ? `${brandName} — ${processName}` : brandName
+  const req = c.requiredStaffing ?? 0
+  const assigned = c.assignedPool ?? 0
+  const eligible = c.eligiblePool ?? 0
+  const capacity = c.assignableCapacity ?? 0
+  const scheduled = c.actualCoverage ?? 0
+
+  if (c.type !== 'COVERAGE_GAP') {
+    const kind = c.severity === 'blocking' ? 'scheduling rule conflict' : 'scheduling warning'
+    return `There is a ${kind} for ${scopeLabel} on ${c.date} that requires manager review.`
+  }
+
+  if (assigned === 0) {
+    return `There's a staffing coverage problem for ${scopeLabel} on ${c.date}. ${req} employee${req === 1 ? ' is' : 's are'} required, but no employees are currently assigned to this service.`
+  }
+  if (eligible === 0) {
+    return `There's a staffing coverage problem for ${scopeLabel} on ${c.date}. ${req} employee${req === 1 ? ' is' : 's are'} required, but no eligible employees are currently available to work.`
+  }
+  if (eligible < req) {
+    return `There's a staffing coverage shortfall for ${scopeLabel} on ${c.date}. ${req} employee${req === 1 ? ' is' : 's are'} required, and only ${eligible} eligible employee${eligible === 1 ? ' is' : 's are'} available.`
+  }
+  if (capacity < req) {
+    return `There's a staffing capacity problem for ${scopeLabel} on ${c.date}. ${eligible} eligible employee${eligible === 1 ? ' exists' : 's exist'}, but only ${capacity} can be scheduled alongside other active commitments.`
+  }
+  return `There's a staffing coverage gap for ${scopeLabel} on ${c.date}. ${scheduled} of ${req} required employee${req === 1 ? '' : 's'} are currently scheduled.`
+}
+
+function buildWhyDetails(
+  c: ConflictDto,
+  employeeById: Record<string, EmployeeDto>,
+): {
+  summary: string
+  rootCauseLabel: string
+  affectedNames: string
+  availabilityStatus: string
+  schedulingImpact: string
+} {
   const req = c.requiredStaffing ?? 0
   const assigned = c.assignedPool ?? 0
   const eligible = c.eligiblePool ?? 0
   const capacity = c.assignableCapacity ?? 0
   const scheduled = c.actualCoverage ?? 0
   const blocked = c.blockedEmployees ?? []
-  const uniqueReasons = Array.from(new Set(blocked.map((b) => formatBlockReason(b.reason).toLowerCase())))
-  const reasonSummary = uniqueReasons.slice(0, 3).join(', ')
+  const uniqueReasons = Array.from(new Set(blocked.map((b) => formatBlockReason(b.reason))))
+  const reasonText = uniqueReasons.length > 0 ? uniqueReasons.join(', ') : ''
 
+  const resolvedNames = blocked.map((b) => {
+    const emp = employeeById[b.employeeId]
+    return emp ? `${emp.name}${emp.employeeCode ? ` (${emp.employeeCode})` : ''}` : null
+  })
+  const knownNames = resolvedNames.filter((n): n is string => Boolean(n))
+  const affectedNames =
+    knownNames.length > 0
+      ? knownNames.join(', ')
+      : blocked.length > 0
+        ? `${blocked.length} assigned employee${blocked.length === 1 ? '' : 's'}`
+        : assigned === 0
+          ? 'None assigned yet'
+          : 'Not specified'
+
+  const availabilityStatus =
+    reasonText || (assigned === 0 ? 'No active process assignment' : 'Available pool exhausted')
+
+  let summary = ''
   if (c.type !== 'COVERAGE_GAP') {
-    const label = c.severity === 'blocking' ? 'blocking rule violation' : 'scheduling warning'
-    return c.explanation
-      ? `A ${label} occurred on ${c.date} for ${target}: ${c.explanation}`
-      : `A ${label} was detected on ${c.date} for ${target}.`
+    summary =
+      c.severity === 'blocking'
+        ? 'A mandatory scheduling constraint prevents this roster entry from validating until corrected.'
+        : 'A soft scheduling preference could not be fully satisfied on this date.'
+  } else if (c.rootCause === 'temporary_unavailability') {
+    summary = `No eligible backup employee was available on ${c.date}. ${
+      blocked.length > 0
+        ? `${blocked.length === 1 ? 'The assigned employee is' : `${blocked.length} assigned employees are`} currently marked as unavailable due to ${reasonText.toLowerCase()}.`
+        : 'Assigned staff are temporarily unavailable on this date.'
+    }`
+  } else if (c.rootCause === 'insufficient_eligible') {
+    if (assigned === 0) {
+      summary = `No employees have an active assignment linking them to this client service on ${c.date}, leaving zero eligible candidates.`
+    } else if (eligible === 0) {
+      summary = `No eligible employees were available for this shift. ${
+        blocked.length === 1
+          ? `The assigned employee is currently marked as unavailable due to ${reasonText.toLowerCase()}.`
+          : reasonText
+            ? `All ${assigned} assigned employees are blocked on this date (${reasonText.toLowerCase()}).`
+            : `All ${assigned} assigned employees cannot be scheduled on this date.`
+      }`
+    } else {
+      summary = `Only ${eligible} of ${assigned} assigned employee${assigned === 1 ? '' : 's'} remain eligible on ${c.date}${
+        reasonText ? ` because of ${reasonText.toLowerCase()}` : ''
+      }, which is below the ${req} required.`
+    }
+  } else if (c.rootCause === 'schedule_caused_gap') {
+    summary = `${eligible} eligible employee${eligible === 1 ? ' is' : 's are'} qualified for this service, but ${
+      capacity === 0 ? 'all capacity is' : 'remaining capacity is'
+    } consumed by other scheduled client commitments or daily shift limits.`
+  } else {
+    summary = `Scheduled staffing (${scheduled}) is below the required minimum (${req}) for ${c.date} under current assignments and availability rules.`
   }
 
-  switch (c.rootCause) {
-    case 'temporary_unavailability':
-      return `Coverage for ${target} on ${c.date} is short (${scheduled} of ${req} scheduled) because ${
-        blocked.length > 0
-          ? `${blocked.length} assigned employee(s) are unavailable due to ${reasonSummary}`
-          : 'assigned staff are temporarily unavailable'
-      }, and no backup employee is available to cover.`
-    case 'insufficient_eligible':
-      if (assigned === 0) {
-        return `Coverage cannot be met for ${target} on ${c.date} (${scheduled} of ${req} scheduled) because no employees currently have an active assignment to this process.`
-      }
-      if (eligible === 0) {
-        return `${assigned} employee(s) are assigned to ${target}, but none are eligible on ${c.date}${
-          reasonSummary ? ` (${reasonSummary})` : ''
-        }. No other eligible employee is available to cover the ${req} required position(s).`
-      }
-      return `Only ${eligible} eligible employee(s) are available for ${target} on ${c.date}, which is below the required staffing of ${req}${
-        reasonSummary ? ` after ${blocked.length} employee(s) were blocked (${reasonSummary})` : ''
-      }. Currently scheduled: ${scheduled}.`
-    case 'schedule_caused_gap':
-      return `${eligible} eligible employee(s) exist for ${target} on ${c.date}, but ${
-        capacity === 0
-          ? 'none have remaining capacity'
-          : `only ${capacity} slot(s) can be scheduled`
-      } because they are committed to other processes or daily limits (${scheduled} of ${req} scheduled).`
-    case 'allocation_conflict':
-      return `An allocation constraint prevented full coverage for ${target} on ${c.date} (${scheduled} of ${req} scheduled out of ${req} required).`
-    default:
-      return c.explanation
-        ? `${target} on ${c.date} has ${scheduled} of ${req} required employees scheduled. ${c.explanation}`
-        : `${target} on ${c.date} requires ${req} employee(s), with ${eligible} eligible and ${scheduled} scheduled.`
+  const schedulingImpact =
+    c.type === 'COVERAGE_GAP'
+      ? `${scheduled} of ${req} required employee${req === 1 ? '' : 's'} scheduled (${Math.max(0, req - scheduled)} short)`
+      : c.severity === 'blocking'
+        ? 'Blocks roster publication until resolved'
+        : 'Advisory warning (does not block publishing)'
+
+  return {
+    summary,
+    rootCauseLabel: getRootCauseLabel(c),
+    affectedNames,
+    availabilityStatus,
+    schedulingImpact,
   }
 }
 
-function getSuggestionGuidance(
+function getActionPresentation(
   s: ConflictDto['suggestions'][number],
   c: ConflictDto,
-): { scopeLabel: string; reason: string; expectedChange: string } {
-  const scopeLabel = s.scope === 'roster' ? 'Draft roster change' : 'Master data change'
-  const blockedCount = c.blockedEmployees?.length ?? 0
-  const eligible = c.eligiblePool ?? 0
-  const req = c.requiredStaffing ?? 0
-
+): { title: string; description: string } {
   switch (s.actionType) {
     case 'ASSIGN_BACKUP':
     case 'ADD_ASSIGNMENT':
       return {
-        scopeLabel,
-        reason:
-          eligible < req
-            ? `Only ${eligible} eligible employee(s) are available against ${req} required for this brand-process.`
-            : 'Additional qualified staff can prevent cross-brand capacity bottlenecks on this date.',
-        expectedChange:
-          s.description ||
-          'Adding or activating a qualified backup assignment increases the eligible staffing pool for this process.',
+        title: 'Assign a Backup Employee',
+        description:
+          'Find another eligible employee with the required skills and availability to cover this shift.',
       }
     case 'RECALL_FROM_OFF':
       return {
-        scopeLabel,
-        reason:
-          blockedCount > 0
-            ? `${blockedCount} assigned employee(s) are currently off or blocked on ${c.date}.`
-            : `Assigned capacity on ${c.date} is insufficient without recalling an off-duty employee.`,
-        expectedChange:
-          s.description ||
-          'Overrides the off-day on this draft roster entry so the employee can be allocated to this process.',
+        title: 'Review Employee Availability',
+        description: `Review the employee's weekly off or availability restrictions for ${c.date} and determine whether an alternative assignment is possible.`,
       }
     case 'CANCEL_OR_SHIFT_LEAVE':
       return {
-        scopeLabel,
-        reason: 'Approved leave is currently preventing an assigned employee from working on this date.',
-        expectedChange:
-          s.description || 'Adjusting or shifting the leave restores employee eligibility on this date.',
+        title: 'Review Leave & Shift Coverage',
+        description: `Check whether another assigned team member can cover ${c.date} or if the planned time off is changing.`,
       }
     case 'REDUCE_MIN_STAFF':
       return {
-        scopeLabel,
-        reason: `Current eligible capacity (${eligible}) cannot satisfy the configured minimum staffing of ${req} on ${c.date}.`,
-        expectedChange:
-          s.description || 'Adds a date-specific staffing exception lowering required headcount on this date.',
+        title: 'Adjust Minimum Staffing for Date',
+        description: `Lower the minimum staffing target for ${c.date} if this service can safely operate with reduced coverage.`,
       }
     case 'CLOSE_DAY':
       return {
-        scopeLabel,
-        reason: `If this brand-process does not need to operate on ${c.date}, closing the date removes the unmet demand.`,
-        expectedChange:
-          s.description || 'Marks the brand-process closed for this date so the scheduling engine requires 0 staff.',
+        title: 'Close Service for This Date',
+        description: `Mark this client service closed on ${c.date} so no staffing coverage is required on this day.`,
       }
     default:
       return {
-        scopeLabel,
-        reason: 'Recommended by the scheduling engine based on current coverage and eligibility metrics.',
-        expectedChange: s.description || 'Updates the draft roster or rule configuration and revalidates coverage.',
+        title: s.title,
+        description: s.description || 'Preview the projected staffing impact before applying changes.',
       }
   }
 }
@@ -404,12 +471,16 @@ export function ConflictsView({
   const matchingCount = filteredTotal ?? conflicts.length
   const filtersActive = severityFilter !== 'all' || statusFilter !== 'open'
 
-  const activeBrandName = activeConflict ? getNamedLabel(activeConflict.brandId, 'Unassigned brand') : ''
+  const activeBrandName = activeConflict ? getNamedLabel(activeConflict.brandId, 'Unassigned client') : ''
   const activeProcessName = activeConflict ? getNamedLabel(activeConflict.processId, '') : ''
   const activeBrandCode =
     activeConflict && typeof activeConflict.brandId === 'object' && activeConflict.brandId?.code
       ? ` (${activeConflict.brandId.code})`
       : ''
+  const activeWhy = activeConflict ? buildWhyDetails(activeConflict, employeeById) : null
+  const activeStatusLabel = activeConflict
+    ? activeConflict.status.charAt(0).toUpperCase() + activeConflict.status.slice(1)
+    : ''
 
   return (
     <>
@@ -670,118 +741,136 @@ export function ConflictsView({
         </section>
 
         <section className="panel conflict-detail">
-          {activeConflict ? (
+          {activeConflict && activeWhy ? (
             <>
               <div className="detail-top">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <StatusBadge value={activeConflict.severity === 'blocking' ? 'Blocking' : 'Warning'} />
-                  {activeConflict.status !== 'open' && (
-                    <StatusBadge value={activeConflict.status.charAt(0).toUpperCase() + activeConflict.status.slice(1)} />
-                  )}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
+                  <StatusBadge value={activeConflict.severity === 'blocking' ? 'BLOCKING' : 'WARNING'} />
+                  {activeConflict.status !== 'open' && <StatusBadge value={activeStatusLabel} />}
                 </div>
-                <span style={{ fontVariantNumeric: 'tabular-nums' }}>{activeConflict.date}</span>
+                <span className="conflict-ref-id" title={`Conflict reference ${activeConflict._id}`}>
+                  ID: {activeConflict.fingerprint.slice(0, 8)}
+                </span>
               </div>
 
               <h2>{getConflictTitle(activeConflict)}</h2>
-              <p className="subheading">
-                {activeBrandName}
-                {activeBrandCode}
-                {activeProcessName ? ` · ${activeProcessName}` : ''} · {activeConflict.date}
-              </p>
+              <div className="conflict-header-meta">
+                <span>
+                  {activeBrandName}
+                  {activeBrandCode}
+                  {activeProcessName ? ` · ${activeProcessName}` : ''}
+                </span>
+                <span>Date: {activeConflict.date}</span>
+                <span>Status: {activeStatusLabel}</span>
+              </div>
 
-              <div className="why-callout">
-                <b>Why is this conflict happening?</b>
-                <p>{buildWhyExplanation(activeConflict, activeBrandName, activeProcessName)}</p>
+              <div className="conflict-problem-box">
+                <div className="conflict-problem-head">
+                  <Info size={16} />
+                  <span>What is the problem?</span>
+                </div>
+                <p>{buildProblemSummary(activeConflict, activeBrandName, activeProcessName)}</p>
               </div>
 
               {activeConflict.type === 'COVERAGE_GAP' && (
-                <div className="coverage-section">
-                  <div className="coverage-section-head">
-                    <b>Coverage overview</b>
-                    <small>Headcount funnel for {activeConflict.date}</small>
+                <div className="detail-section">
+                  <div className="detail-section-head">
+                    <h3>Staffing Overview</h3>
+                    <span>{activeConflict.date}</span>
                   </div>
-                  <div className="coverage-breakdown">
-                    <div
-                      className="coverage-metric"
-                      title="Minimum number of employees required by the applicable working rule for this date."
-                    >
-                      <span className="coverage-metric-label">
-                        Required <Info size={11} />
-                      </span>
-                      <b>{activeConflict.requiredStaffing ?? 0}</b>
-                      <small>Target staff</small>
+                  <div className="staffing-grid">
+                    <div className="staffing-metric">
+                      <span>Required</span>
+                      <strong>{activeConflict.requiredStaffing ?? 0}</strong>
+                      <small>Employees needed</small>
+                    </div>
+                    <div className="staffing-metric">
+                      <span>Assigned</span>
+                      <strong>{activeConflict.assignedPool ?? 0}</strong>
+                      <small>Currently assigned</small>
                     </div>
                     <div
-                      className="coverage-metric"
-                      title="Employees with an active assignment linking them to this brand-process."
+                      className={`staffing-metric ${
+                        (activeConflict.eligiblePool ?? 0) === 0 ? 'metric-critical' : ''
+                      }`}
                     >
-                      <span className="coverage-metric-label">
-                        Assigned <Info size={11} />
-                      </span>
-                      <b>{activeConflict.assignedPool ?? 0}</b>
-                      <small>In process pool</small>
+                      <span>Eligible</span>
+                      <strong>{activeConflict.eligiblePool ?? 0}</strong>
+                      <small>Qualified &amp; available</small>
                     </div>
                     <div
-                      className="coverage-metric"
-                      title="Assigned employees who are not blocked by leave, weekly off, or unavailability on this date."
+                      className={`staffing-metric ${
+                        (activeConflict.assignableCapacity ?? 0) === 0 ? 'metric-critical' : ''
+                      }`}
                     >
-                      <span className="coverage-metric-label">
-                        Eligible <Info size={11} />
-                      </span>
-                      <b>{activeConflict.eligiblePool ?? 0}</b>
-                      <small>Available today</small>
+                      <span>Capacity</span>
+                      <strong>{activeConflict.assignableCapacity ?? 0}</strong>
+                      <small>Available capacity</small>
                     </div>
                     <div
-                      className="coverage-metric"
-                      title="Remaining daily capacity that can be allocated to this demand after accounting for shared staff."
+                      className={`staffing-metric ${
+                        (activeConflict.actualCoverage ?? 0) < (activeConflict.requiredStaffing ?? 0)
+                          ? 'metric-critical'
+                          : ''
+                      }`}
                     >
-                      <span className="coverage-metric-label">
-                        Capacity <Info size={11} />
-                      </span>
-                      <b>{activeConflict.assignableCapacity ?? 0}</b>
-                      <small>Can be scheduled</small>
-                    </div>
-                    <div
-                      className="coverage-metric"
-                      title="Employees currently assigned a valid WORK shift for this brand-process on this date."
-                    >
-                      <span className="coverage-metric-label">
-                        Scheduled <Info size={11} />
-                      </span>
-                      <b
-                        className={
-                          (activeConflict.actualCoverage ?? 0) < (activeConflict.requiredStaffing ?? 0)
-                            ? 'coverage-bad'
-                            : 'coverage-good'
-                        }
-                      >
-                        {activeConflict.actualCoverage ?? 0}
-                      </b>
-                      <small>Confirmed now</small>
+                      <span>Scheduled</span>
+                      <strong>{activeConflict.actualCoverage ?? 0}</strong>
+                      <small>Successfully scheduled</small>
                     </div>
                   </div>
                 </div>
               )}
 
+              <div className="detail-section">
+                <h3>Why this conflict occurred</h3>
+                <p>{activeWhy.summary}</p>
+                <div className="why-facts">
+                  <div className="why-fact-row">
+                    <span>Root cause</span>
+                    <b>{activeWhy.rootCauseLabel}</b>
+                  </div>
+                  <div className="why-fact-row">
+                    <span>Affected employee</span>
+                    <b>{activeWhy.affectedNames}</b>
+                  </div>
+                  <div className="why-fact-row">
+                    <span>Availability status</span>
+                    <b>{activeWhy.availabilityStatus}</b>
+                  </div>
+                  <div className="why-fact-row">
+                    <span>Scheduling impact</span>
+                    <b>{activeWhy.schedulingImpact}</b>
+                  </div>
+                </div>
+              </div>
+
               {activeConflict.blockedEmployees?.length > 0 && (
                 <div className="detail-section">
-                  <b>Blocked employees ({activeConflict.blockedEmployees.length})</b>
-                  <p>Employees assigned to this work who cannot be scheduled on {activeConflict.date}.</p>
-                  <div className="blocked-list">
+                  <div className="detail-section-head">
+                    <h3>Affected Employees</h3>
+                    <span>{activeConflict.blockedEmployees.length} affected</span>
+                  </div>
+                  <div className="affected-list">
                     {activeConflict.blockedEmployees.map((b, idx) => {
                       const emp = employeeById[b.employeeId]
                       return (
-                        <div className="blocked-item" key={`${b.employeeId}-${idx}`}>
-                          <div className="blocked-item-info">
-                            <b>
-                              {emp ? `${emp.name}${emp.employeeCode ? ` (${emp.employeeCode})` : ''}` : `Employee ${b.employeeId}`}
-                            </b>
-                            <small>
-                              ID: {b.employeeId}
+                        <div className="affected-card" key={`${b.employeeId}-${idx}`}>
+                          <div className="affected-card-main">
+                            <div className="affected-card-name">
+                              <b>{emp ? emp.name : 'Employee details unavailable'}</b>
+                              {emp?.employeeCode ? (
+                                <span className="code-tag">{emp.employeeCode}</span>
+                              ) : (
+                                <span className="code-tag">Ref {b.employeeId.slice(-6)}</span>
+                              )}
+                            </div>
+                            <span className="affected-card-meta">
+                              Reason: {formatBlockReason(b.reason)}
                               {emp?.region ? ` · Region: ${emp.region}` : ''}
-                            </small>
+                            </span>
                           </div>
-                          <span className="blocked-reason-pill">{formatBlockReason(b.reason)}</span>
+                          <span className="affected-status-pill">{getRestrictionStatus(b.reason)}</span>
                         </div>
                       )
                     })}
@@ -791,22 +880,32 @@ export function ConflictsView({
 
               {activeConflict.employeeId && !activeConflict.blockedEmployees?.length && (
                 <div className="detail-section">
-                  <b>Affected employee</b>
-                  <div className="blocked-list">
+                  <div className="detail-section-head">
+                    <h3>Affected Employees</h3>
+                    <span>1 affected</span>
+                  </div>
+                  <div className="affected-list">
                     {(() => {
                       const rawEmp = activeConflict.employeeId
                       const empId = typeof rawEmp === 'object' ? rawEmp._id : rawEmp
                       const empObj = typeof rawEmp === 'object' ? rawEmp : employeeById[empId]
                       return (
-                        <div className="blocked-item">
-                          <div className="blocked-item-info">
-                            <b>
-                              {empObj ? `${empObj.name} (${empObj.employeeCode})` : `Employee ${empId}`}
-                            </b>
-                            <small>ID: {empId}</small>
+                        <div className="affected-card">
+                          <div className="affected-card-main">
+                            <div className="affected-card-name">
+                              <b>{empObj ? empObj.name : 'Employee details unavailable'}</b>
+                              {empObj?.employeeCode ? (
+                                <span className="code-tag">{empObj.employeeCode}</span>
+                              ) : (
+                                <span className="code-tag">Ref {empId.slice(-6)}</span>
+                              )}
+                            </div>
+                            <span className="affected-card-meta">
+                              Restriction on {activeConflict.date}
+                            </span>
                           </div>
-                          <span className="blocked-reason-pill">
-                            {activeConflict.severity === 'blocking' ? 'Rule conflict' : 'Preference notice'}
+                          <span className="affected-status-pill">
+                            {activeConflict.severity === 'blocking' ? 'Rule restriction' : 'Preference notice'}
                           </span>
                         </div>
                       )
@@ -816,48 +915,48 @@ export function ConflictsView({
               )}
 
               <div className="detail-section">
-                <b>Suggested actions</b>
+                <div className="detail-section-head">
+                  <h3>Recommended Actions</h3>
+                  {activeConflict.suggestions?.length ? (
+                    <span>{activeConflict.suggestions.length} option{activeConflict.suggestions.length === 1 ? '' : 's'}</span>
+                  ) : null}
+                </div>
                 {activeConflict.suggestions?.length ? (
-                  <div className="suggestion-list">
+                  <div className="action-list">
                     {activeConflict.suggestions.map((s, idx) => {
-                      const guidance = getSuggestionGuidance(s, activeConflict)
+                      const actionCopy = getActionPresentation(s, activeConflict)
                       return (
-                        <div className="suggestion-card" key={`${s.actionType}-${idx}`}>
-                          <div className="suggestion-card-head">
-                            <span className="suggestion-icon">
-                              {s.scope === 'roster' ? <CalendarDays size={15} /> : <Users size={15} />}
+                        <div className="action-card" key={`${s.actionType}-${idx}`}>
+                          <div className="action-card-copy">
+                            <span className="action-card-icon">
+                              {s.scope === 'roster' ? <CalendarDays size={16} /> : <Users size={16} />}
                             </span>
-                            <div className="suggestion-card-meta">
-                              <div className="suggestion-card-title">
-                                <b>{s.title}</b>
-                                <span className="suggestion-scope">{guidance.scopeLabel}</span>
-                              </div>
+                            <div>
+                              <b>{actionCopy.title}</b>
+                              <p>{actionCopy.description}</p>
                             </div>
-                            {isManager && activeRoster?.status !== 'published' && (
-                              <button
-                                type="button"
-                                className="btn btn-outline btn-small"
-                                disabled={busyAction}
-                                onClick={() => void handlePreviewAction(s)}
-                              >
-                                <Eye size={13} /> Preview
-                              </button>
-                            )}
                           </div>
-                          <div className="suggestion-card-body">
-                            <span>
-                              <strong>Why recommended:</strong> {guidance.reason}
-                            </span>
-                            <span>
-                              <strong>Expected change:</strong> {guidance.expectedChange}
-                            </span>
-                          </div>
+                          {isManager && activeRoster?.status !== 'published' && (
+                            <button
+                              type="button"
+                              className="btn btn-outline btn-small"
+                              disabled={busyAction}
+                              onClick={() =>
+                                void handlePreviewAction({
+                                  ...s,
+                                  title: actionCopy.title,
+                                })
+                              }
+                            >
+                              <Eye size={14} /> Preview
+                            </button>
+                          )}
                         </div>
                       )
                     })}
                   </div>
                 ) : (
-                  <p>No automated suggestion is available for this conflict. Adjust the draft roster or master data directly.</p>
+                  <p>No automated suggestions are available for this conflict. Update the draft roster or team assignments directly.</p>
                 )}
               </div>
 
@@ -875,12 +974,12 @@ export function ConflictsView({
                   </div>
                   {preview.affectedDemands.length > 0 && (
                     <div>
-                      <strong>Affected demands:</strong> {preview.affectedDemands.length} demand slot(s) simulated
+                      <strong>Affected shifts:</strong> {preview.affectedDemands.length} demand slot(s) simulated
                     </div>
                   )}
                   {preview.potentialNewGaps.length > 0 && (
                     <div style={{ color: '#A8493D', fontWeight: 600 }}>
-                      Caution: This change introduces {preview.potentialNewGaps.length} new gap(s) elsewhere ({preview.potentialNewGaps[0]?.explanation}).
+                      Caution: This change may introduce {preview.potentialNewGaps.length} new coverage gap(s) elsewhere ({preview.potentialNewGaps[0]?.explanation}).
                     </div>
                   )}
                   {preview.warnings.length > 0 && (
@@ -923,67 +1022,12 @@ export function ConflictsView({
                   Acknowledge warning
                 </button>
               )}
-
-              <details className="tech-details">
-                <summary>
-                  <span>Technical details</span>
-                  <ChevronDown size={15} />
-                </summary>
-                <div className="tech-details-body">
-                  <div>
-                    <small style={{ display: 'block', marginBottom: 3 }}>Backend explanation</small>
-                    <span>{activeConflict.explanation}</span>
-                  </div>
-                  <div className="tech-kv-grid">
-                    <div className="tech-kv">
-                      <small>Root-cause identifier</small>
-                      <code>{activeConflict.rootCause || 'none'}</code>
-                    </div>
-                    <div className="tech-kv">
-                      <small>Conflict type</small>
-                      <code>{activeConflict.type}</code>
-                    </div>
-                    <div className="tech-kv">
-                      <small>Fingerprint</small>
-                      <code>{activeConflict.fingerprint}</code>
-                    </div>
-                    <div className="tech-kv">
-                      <small>Brand-process ID</small>
-                      <code>
-                        {typeof activeConflict.brandProcessId === 'object' && activeConflict.brandProcessId
-                          ? activeConflict.brandProcessId._id
-                          : activeConflict.brandProcessId || '—'}
-                      </code>
-                    </div>
-                    {activeConflict.employeeId && (
-                      <div className="tech-kv">
-                        <small>Employee ID</small>
-                        <code>
-                          {typeof activeConflict.employeeId === 'object'
-                            ? activeConflict.employeeId._id
-                            : activeConflict.employeeId}
-                        </code>
-                      </div>
-                    )}
-                    {activeConflict.type === 'COVERAGE_GAP' && (
-                      <div className="tech-kv">
-                        <small>Raw metrics (req / asg / elg / cap / act)</small>
-                        <code>
-                          {activeConflict.requiredStaffing ?? 0} / {activeConflict.assignedPool ?? 0} /{' '}
-                          {activeConflict.eligiblePool ?? 0} / {activeConflict.assignableCapacity ?? 0} /{' '}
-                          {activeConflict.actualCoverage ?? 0}
-                        </code>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </details>
             </>
           ) : (
             <div className="empty-detail">
               <AlertTriangle size={26} />
               <b>Select a conflict</b>
-              <span>Choose a row from the list to see why coverage failed, which staff are unavailable, and how to resolve it.</span>
+              <span>Choose a row from the list to see what went wrong, who is affected, and recommended next steps.</span>
             </div>
           )}
         </section>

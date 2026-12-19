@@ -418,7 +418,7 @@ export function BulkWorkspaceImportWizard({
           {queuedFiles.length > 0 && (
             <div className="panel" style={{ padding: 12, marginTop: 10 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                <b style={{ fontSize: 12 }}>{queuedFiles.length} file(s) staged</b>
+                <b style={{ fontSize: 13.5 }}>{queuedFiles.length} file(s) staged</b>
                 <button
                   type="button"
                   className="text-action"
@@ -438,7 +438,7 @@ export function BulkWorkspaceImportWizard({
                       padding: '6px 10px',
                       borderRadius: 6,
                       background: 'var(--muted)',
-                      fontSize: 12,
+                      fontSize: 13,
                     }}
                   >
                     <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -560,8 +560,8 @@ export function BulkWorkspaceImportWizard({
                       />
                     </td>
                     <td>
-                      <b style={{ fontSize: 12 }}>{file.originalFileName}</b>
-                      <div className="muted-cell" style={{ fontSize: 11 }}>{file.detectionReason}</div>
+                      <b style={{ fontSize: 13.5 }}>{file.originalFileName}</b>
+                      <div className="muted-cell" style={{ fontSize: 12.5 }}>{file.detectionReason}</div>
                     </td>
                     <td>{file.totalRows}</td>
                     <td>
@@ -644,13 +644,13 @@ export function BulkWorkspaceImportWizard({
             <div className="panel" style={{ padding: 14 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                 <div>
-                  <b style={{ fontSize: 13 }}>{selectedFile.originalFileName}</b>
-                  <span className="muted-cell" style={{ marginLeft: 8, fontSize: 12 }}>
+                  <b style={{ fontSize: 14 }}>{selectedFile.originalFileName}</b>
+                  <span className="muted-cell" style={{ marginLeft: 8, fontSize: 13 }}>
                     {selectedFile.dataType} · {selectedFile.totalRows} rows
                   </span>
                 </div>
                 {selectedFile.missingRequiredFields.length > 0 && (
-                  <span style={{ color: '#C84B4B', fontSize: 11, fontWeight: 600 }}>
+                  <span style={{ color: '#C84B4B', fontSize: 12.5, fontWeight: 600 }}>
                     Missing required: {selectedFile.missingRequiredFields.join(', ')}
                   </span>
                 )}
@@ -668,7 +668,7 @@ export function BulkWorkspaceImportWizard({
                   const isMissing = specField.required && !selectedFile.columnMapping[specField.field]
                   const isAmbig = selectedFile.ambiguousFields.some((a) => a.field === specField.field)
                   return (
-                    <div key={specField.field} style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 11 }}>
+                    <div key={specField.field} style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 13 }}>
                       <span
                         title={specField.description}
                         style={{ minWidth: 118, fontWeight: 600, color: isMissing || isAmbig ? '#C84B4B' : undefined }}
@@ -712,7 +712,7 @@ export function BulkWorkspaceImportWizard({
 
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginTop: 14 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ fontSize: 12, fontWeight: 600 }}>Import mode:</span>
+              <span style={{ fontSize: 13.5, fontWeight: 600 }}>Import mode:</span>
               <select
                 className="filter-select"
                 value={importMode}
@@ -745,7 +745,7 @@ export function BulkWorkspaceImportWizard({
         <div className="import-stage">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ fontSize: 12, fontWeight: 600 }}>Mode:</span>
+              <span style={{ fontSize: 13.5, fontWeight: 600 }}>Mode:</span>
               <select
                 className="filter-select"
                 value={importMode}
@@ -809,11 +809,11 @@ export function BulkWorkspaceImportWizard({
                 <tbody>
                   {batch.errors.slice(0, 150).map((err, idx) => (
                     <tr key={idx}>
-                      <td style={{ fontSize: 12 }}>{err.fileName}</td>
+                      <td style={{ fontSize: 13 }}>{err.fileName}</td>
                       <td>{err.rowNumber}</td>
                       <td><code>{err.field}</code></td>
                       <td><StatusBadge value={err.code} /></td>
-                      <td style={{ fontSize: 12 }}>{err.message}</td>
+                      <td style={{ fontSize: 13 }}>{err.message}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -843,7 +843,7 @@ export function BulkWorkspaceImportWizard({
       {stage === 5 && batch && previewData && (
         <div className="import-stage">
           <div className="panel" style={{ padding: 12 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, marginBottom: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13.5, fontWeight: 600, marginBottom: 8 }}>
               <GitBranch size={14} /> Staged Dependency Order &amp; Cross-File Status
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -857,7 +857,7 @@ export function BulkWorkspaceImportWizard({
                     padding: '4px 10px',
                     borderRadius: 6,
                     border: '1px solid var(--border)',
-                    fontSize: 11,
+                    fontSize: 12.5,
                     background: 'var(--muted)',
                   }}
                 >
@@ -886,7 +886,7 @@ export function BulkWorkspaceImportWizard({
                 </button>
               ))}
             </div>
-            <span className="muted-cell" style={{ fontSize: 12 }}>
+            <span className="muted-cell" style={{ fontSize: 13 }}>
               Page {previewData.pagination.page} of {previewData.pagination.totalPages} ({previewData.pagination.total} rows)
             </span>
           </div>
@@ -906,14 +906,14 @@ export function BulkWorkspaceImportWizard({
               <tbody>
                 {previewData.rows.map((r, i) => (
                   <tr key={`${r.fileId}-${r.rowNumber}-${i}`}>
-                    <td style={{ fontSize: 12 }}>{r.fileName}</td>
-                    <td style={{ fontSize: 12 }}>{r.dataType}</td>
+                    <td style={{ fontSize: 13 }}>{r.fileName}</td>
+                    <td style={{ fontSize: 13 }}>{r.dataType}</td>
                     <td>{r.rowNumber}</td>
-                    <td style={{ fontSize: 12 }}><code>{r.naturalKey || '—'}</code></td>
+                    <td style={{ fontSize: 13 }}><code>{r.naturalKey || '—'}</code></td>
                     <td>
                       <StatusBadge value={r.action} />
                     </td>
-                    <td style={{ fontSize: 12, color: r.errors.length ? '#C84B4B' : undefined }}>
+                    <td style={{ fontSize: 13, color: r.errors.length ? '#C84B4B' : undefined }}>
                       {r.errors.length > 0 ? r.errors[0].message : 'Ready'}
                     </td>
                   </tr>
@@ -952,7 +952,7 @@ export function BulkWorkspaceImportWizard({
           )}
 
           {hasValidationErrors && (
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, marginTop: 10 }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, marginTop: 10 }}>
               <input
                 type="checkbox"
                 checked={importValidOnly}
@@ -997,11 +997,11 @@ export function BulkWorkspaceImportWizard({
       {stage === 6 && batch && (
         <div className="import-stage" style={{ textAlign: 'center', padding: '28px 16px' }}>
           <RefreshCw size={28} className="spin" style={{ margin: '0 auto 12px', color: 'var(--primary)' }} />
-          <h3 style={{ fontSize: 16 }}>Executing Staged Workspace Import</h3>
-          <p className="muted-cell" style={{ fontSize: 13, marginTop: 4 }}>
+          <h3 style={{ fontSize: 18 }}>Executing Staged Workspace Import</h3>
+          <p className="muted-cell" style={{ fontSize: 14, marginTop: 4 }}>
             {batch.progress?.message || 'Resolving pods, employees, pod leads, brands, processes, and assignments atomically...'}
           </p>
-          <div className="muted-cell" style={{ fontSize: 12, marginTop: 10 }}>
+          <div className="muted-cell" style={{ fontSize: 13, marginTop: 10 }}>
             Batch ID: <code>{batch.batchId}</code>
           </div>
         </div>
@@ -1022,7 +1022,7 @@ export function BulkWorkspaceImportWizard({
                   ? 'Import Rolled Back Safely — Zero Partial Writes'
                   : `Workspace Import ${batch.status === 'partially_completed' ? 'Partially Completed' : 'Completed'}`}
               </b>
-              <div className="muted-cell" style={{ fontSize: 12, marginTop: 2 }}>
+              <div className="muted-cell" style={{ fontSize: 13, marginTop: 2 }}>
                 {batch.progress?.message}
               </div>
             </div>
@@ -1045,7 +1045,7 @@ export function BulkWorkspaceImportWizard({
 
           {batch.summary?.entityCounts && typeof batch.summary.entityCounts === 'object' ? (
             <div className="panel" style={{ padding: 12, marginTop: 12 }}>
-              <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 8 }}>Imported records by dataset</div>
+              <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 8 }}>Imported records by dataset</div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 {Object.entries(batch.summary.entityCounts as Record<string, number>).map(([k, v]) => (
                   <StatusBadge key={k} value={`${k}: ${v}`} />
@@ -1067,8 +1067,7 @@ export function BulkWorkspaceImportWizard({
                   <button
                     key={nav.path}
                     type="button"
-                    className="btn btn-outline"
-                    style={{ fontSize: 12, padding: '5px 10px' }}
+                    className="btn btn-outline btn-small"
                     onClick={() => {
                       onClose()
                       onNavigate(nav.path)

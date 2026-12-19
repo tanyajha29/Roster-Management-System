@@ -770,7 +770,7 @@ export function RosterView({
                 <Filter size={14} /> Info
               </button>
               {showFilters && activeRoster && (
-                <span className="muted-cell" style={{ fontSize: 10 }}>
+                <span className="muted-cell" style={{ fontSize: 12.5 }}>
                   masterDataRev: {activeRoster.masterDataRevision} · contentHash: {activeRoster.contentHash.slice(0, 10)}
                 </span>
               )}
@@ -1187,7 +1187,7 @@ export function RosterView({
                       </span>
                       <b>{calendarScale === 'Weekly' ? `${mShort} ${dayNum}` : dayNum}</b>
                       {dayCov && (
-                        <span style={{ color: dayCov.met < dayCov.total ? '#AC5D50' : '#4F8059', fontSize: calendarScale === 'Weekly' ? 9 : 7 }}>
+                        <span style={{ color: dayCov.met < dayCov.total ? '#AC5D50' : '#4F8059', fontSize: calendarScale === 'Weekly' ? 11.5 : 9.5 }}>
                           {dayCov.met}/{dayCov.total}
                         </span>
                       )}

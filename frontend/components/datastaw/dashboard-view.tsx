@@ -146,7 +146,7 @@ export function DashboardView({
             </option>
           ))}
         </select>
-        <span className="muted-cell" style={{ fontSize: 11, marginLeft: 'auto' }}>
+        <span className="muted-cell" style={{ fontSize: 13, marginLeft: 'auto' }}>
           {loading ? 'Loading live MongoDB metrics...' : `${kpis?.employeesOnLeave ?? 0} on leave · ${kpis?.upcomingWeeklyOffs ?? 0} scheduled offs`}
         </span>
       </div>
@@ -215,9 +215,9 @@ export function DashboardView({
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 5" vertical={false} stroke="var(--grid)" />
-                  <XAxis dataKey="day" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: 'var(--muted-text)' }} dy={10} />
-                  <YAxis domain={[0, 100]} axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'var(--muted-text)' }} tickFormatter={(v) => `${v}%`} />
-                  <Tooltip contentStyle={{ borderRadius: 10, border: '1px solid var(--line)', background: 'var(--card)', fontSize: 12 }} />
+                  <XAxis dataKey="day" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: 'var(--muted-text)' }} dy={10} />
+                  <YAxis domain={[0, 100]} axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: 'var(--muted-text)' }} tickFormatter={(v) => `${v}%`} />
+                  <Tooltip contentStyle={{ borderRadius: 10, border: '1px solid var(--line)', background: 'var(--card)', fontSize: 13 }} />
                   <Area type="monotone" dataKey="coverage" stroke="#805638" strokeWidth={2.5} fill="url(#coverageFill)" />
                   <Area type="monotone" dataKey="target" stroke="#B28A68" strokeWidth={1.4} strokeDasharray="5 5" fill="transparent" />
                 </AreaChart>
@@ -254,7 +254,7 @@ export function DashboardView({
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={data.brandCoverage.slice(0, 6)} layout="vertical" margin={{ top: 2, right: 8, left: 0, bottom: 0 }}>
                   <XAxis type="number" domain={[0, 100]} hide />
-                  <YAxis type="category" dataKey="code" axisLine={false} tickLine={false} width={60} tick={{ fontSize: 11, fill: 'var(--muted-text)' }} />
+                  <YAxis type="category" dataKey="code" axisLine={false} tickLine={false} width={64} tick={{ fontSize: 12, fill: 'var(--muted-text)' }} />
                   <Tooltip formatter={(v) => `${v}%`} />
                   <Bar dataKey="coverage" fill="#9A7353" radius={[0, 5, 5, 0]} barSize={11} background={{ fill: 'var(--bar-bg)', radius: 5 }} />
                 </BarChart>
