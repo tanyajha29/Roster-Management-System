@@ -35,6 +35,7 @@ import {
   type PodDto,
   type UserSummary,
 } from '@/src/services/api'
+import { getConflictTitle } from './conflicts-view'
 import { ErrorBanner, getErrorMessage, Kpi, PageHeading, StatusBadge } from './ui-primitives'
 
 export function DashboardView({
@@ -289,7 +290,7 @@ export function DashboardView({
                       <AlertTriangle size={15} />
                     </span>
                     <span className="conflict-copy">
-                      <b>{c.rootCause ? c.rootCause.replaceAll('_', ' ') : c.type}</b>
+                      <b>{getConflictTitle(c)}</b>
                       <small>
                         {brandName} · {c.date}
                       </small>
