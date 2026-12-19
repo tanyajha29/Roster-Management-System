@@ -1,4 +1,4 @@
-# RMS --Roster Management System
+<h1 align="center">RMS -- Roster Management System</h1>
 
 > A constraint-aware workforce scheduling platform for managing monthly rosters, operational coverage, employee availability, and scheduling conflicts across multiple brands, processes, and pods.
 
